@@ -6,70 +6,66 @@
     <title>おばけバスターズ！</title>
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
-    <!-- Google Fonts: 可愛くて読みやすい丸ゴシック -->
-    <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@700;900&display=swap" rel="stylesheet">
-    <!-- Tone.js (効果音用) -->
+    <!-- Tone.js (効果音生成ライブラリ) -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <!-- Google Fonts: 小学生にも読みやすく楽しい丸ゴシック体 -->
+    <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;900&display=swap" rel="stylesheet">
     <style>
         body {
             font-family: 'M PLUS Rounded 1c', sans-serif;
-            touch-action: manipulation; /* ダブルタップズーム防止 */
-            user-select: none; /* テキスト選択防止 */
+            touch-action: manipulation; /* ダブルタップズーム防止で連打しやすくする */
+            user-select: none;
             -webkit-user-select: none;
             overflow: hidden;
-            background-color: #1a103c;
         }
 
-        /* ゲーム画面の背景アニメーション */
-        .bg-night-sky {
-            background: radial-gradient(circle at 50% 20%, #3b2678 0%, #1a103c 70%, #0d0722 100%);
-        }
-
-        /* おばけのふわふわアニメーション */
-        @keyframes float {
-            0%, 100% { transform: translateY(0px) rotate(0deg); }
-            50% { transform: translateY(-10px) rotate(3deg); }
+        /* おばけのふわふわ浮遊アニメーション */
+        @keyframes floatGhost {
+            0%, 100% { transform: translateY(0px) rotate(-2deg); }
+            50% { transform: translateY(-10px) rotate(2deg); }
         }
 
         .ghost-float {
-            animation: float 2.5s ease-in-out infinite;
+            animation: floatGhost 2.2s ease-in-out infinite;
         }
 
-        /* ダメージを受けた時の揺れ */
-        @keyframes shake {
-            0%, 100% { transform: translate(0, 0) scale(1); }
-            25% { transform: translate(-8px, 4px) scale(0.92); }
-            50% { transform: translate(8px, -4px) scale(0.95); }
-            75% { transform: translate(-4px, -4px) scale(0.92); }
+        /* ダメージを受けた時のブルブル震えアニメーション */
+        @keyframes hitShake {
+            0% { transform: scale(1) translate(0, 0); }
+            25% { transform: scale(0.9) translate(-6px, 4px); }
+            50% { transform: scale(1.05) translate(6px, -4px); }
+            75% { transform: scale(0.95) translate(-4px, -4px); }
+            100% { transform: scale(1) translate(0, 0); }
         }
 
         .ghost-hit {
-            animation: shake 0.2s ease-in-out;
+            animation: hitShake 0.2s ease-out;
         }
 
-        /* ダメージ数値のポップアップ */
-        @keyframes floatUpFade {
+        /* ダメージ数字・コイン獲得のポップアップアニメーション */
+        @keyframes popUpFade {
             0% { opacity: 1; transform: translateY(0) scale(0.8); }
-            50% { opacity: 1; transform: translateY(-30px) scale(1.2); }
-            100% { opacity: 0; transform: translateY(-60px) scale(1); }
+            50% { opacity: 1; transform: translateY(-25px) scale(1.2); }
+            100% { opacity: 0; transform: translateY(-45px) scale(1); }
         }
 
         .damage-popup {
-            position: absolute;
+            animation: popUpFade 0.65s ease-out forwards;
             pointer-events: none;
-            animation: floatUpFade 0.6s ease-out forwards;
+            position: absolute;
             z-index: 50;
-            text-shadow: 2px 2px 0 #000, -2px -2px 0 #000, 2px -2px 0 #000, -2px 2px 0 #000;
+            text-shadow: 0 2px 4px rgba(0,0,0,0.8);
         }
 
-        /* ピンチ時の画面枠点滅 */
+        /* ピンチ時の赤枠点滅アニメーション */
         @keyframes pinchPulse {
-            0%, 100% { box-shadow: inset 0 0 0px rgba(239, 68, 68, 0); }
-            50% { box-shadow: inset 0 0 40px rgba(239, 68, 68, 0.85); }
+            0%, 100% { box-shadow: inset 0 0 15px 5px rgba(239, 68, 68, 0.3); }
+            50% { box-shadow: inset 0 0 40px 15px rgba(239, 68, 68, 0.85); }
         }
 
-        .pinch-effect {
-            animation: pinchPulse 0.8s infinite;
+        .pinch-overlay {
+            animation: pinchPulse 0.7s infinite;
+            pointer-events: none;
         }
 
         /* ガード中のバリアエフェクト */
@@ -82,130 +78,152 @@
             animation: guardPulse 0.8s infinite;
         }
 
+        /* 回復エフェクト */
+        @keyframes healGlow {
+            0% { box-shadow: 0 0 0px #4ade80; }
+            50% { box-shadow: 0 0 25px #4ade80; }
+            100% { box-shadow: 0 0 0px #4ade80; }
+        }
+
+        .heal-effect {
+            animation: healGlow 0.6s ease-out;
+        }
+
         /* ボタンの立体感と押し心地 */
         .btn-3d {
-            transition: all 0.1s;
-            box-shadow: 0 6px 0 rgba(0,0,0,0.4);
+            transition: transform 0.1s, box-shadow 0.1s;
+            box-shadow: 0 5px 0 rgba(0, 0, 0, 0.3);
         }
         .btn-3d:active {
             transform: translateY(4px);
-            box-shadow: 0 2px 0 rgba(0,0,0,0.4);
+            box-shadow: 0 1px 0 rgba(0, 0, 0, 0.3);
         }
     </style>
 </head>
-<body class="bg-night-sky text-white h-screen w-screen flex flex-col justify-between">
+<body class="bg-gradient-to-b from-indigo-950 via-purple-900 to-slate-900 text-white h-[100dvh] w-screen flex flex-col justify-between overflow-hidden">
 
-    <!-- ==================== ヘッダー（常に表示） ==================== -->
-    <header class="w-full bg-indigo-950/90 border-b-4 border-indigo-700 p-2 sm:p-3 flex justify-between items-center z-30 shadow-lg">
-        <!-- コイン表示 -->
-        <div class="flex items-center bg-yellow-950/80 border-2 border-yellow-400 rounded-full px-3 py-1">
-            <span class="text-xl sm:text-2xl mr-1">🪙</span>
-            <span id="coin-display" class="text-lg sm:text-2xl font-black text-yellow-300">0</span>
+    <!-- ==================== 共通ヘッダー（コイン＆現在の武器＆ぶきやボタン） ==================== -->
+    <header class="w-full max-w-3xl mx-auto px-2.5 pt-2 pb-1.5 flex items-center justify-between gap-1.5 z-20 shrink-0">
+        <!-- 所持コイン -->
+        <div class="bg-slate-800/90 border-2 border-yellow-400 rounded-full px-3 py-1 flex items-center gap-1.5 shadow-lg shrink-0">
+            <span class="text-lg sm:text-2xl">🪙</span>
+            <span id="header-coins" class="text-base sm:text-xl font-black text-yellow-300">0</span>
         </div>
 
-        <!-- 現在の装備武器 -->
-        <div class="flex items-center bg-purple-950/80 border-2 border-purple-400 rounded-full px-3 py-1">
-            <span id="current-weapon-icon" class="text-xl sm:text-2xl mr-1">🗞️</span>
-            <div class="text-xs sm:text-sm leading-tight">
-                <div id="current-weapon-name" class="font-bold text-purple-200">しんぶんし</div>
-                <div class="text-pink-400 font-black">こうげき: <span id="current-weapon-atk">1</span></div>
+        <!-- 現在の装備武器 ＋ ぶきやボタン（右横に配置してタブレットでも必ず見えるようにする） -->
+        <div class="flex items-center gap-1.5 min-w-0">
+            <div class="bg-slate-800/90 border-2 border-sky-400 rounded-full px-2.5 py-1 flex items-center gap-1.5 shadow-lg min-w-0">
+                <span id="header-weapon-icon" class="text-base sm:text-xl shrink-0">🥢</span>
+                <div class="leading-tight truncate">
+                    <div id="header-weapon-name" class="text-[11px] sm:text-xs font-bold text-sky-200 truncate">木のぼう</div>
+                    <div class="text-[11px] sm:text-xs font-black text-yellow-300">こうげき: <span id="header-weapon-atk">1</span></div>
+                </div>
             </div>
+
+            <!-- ぶきやボタン（プレイ中は自動で非表示） -->
+            <button id="header-shop-btn" onclick="openShop()" class="relative bg-gradient-to-b from-amber-400 to-orange-500 hover:from-amber-300 hover:to-orange-400 text-slate-950 font-black px-2.5 sm:px-3.5 py-1.5 rounded-full border-2 border-yellow-200 shadow-lg flex items-center gap-1 shrink-0 active:scale-95 transition-transform">
+                <span class="text-base sm:text-lg">⚔️</span>
+                <span class="text-xs sm:text-sm whitespace-nowrap">ぶきや</span>
+                <span id="shop-badge" class="hidden absolute -top-1.5 -right-1 bg-red-600 text-white text-[10px] font-black px-1.5 py-0.2 rounded-full border border-white animate-bounce">
+                    買える!
+                </span>
+            </button>
         </div>
 
-        <!-- 音オンオフボタン -->
-        <button id="sound-toggle" class="bg-indigo-800 hover:bg-indigo-700 border-2 border-indigo-400 rounded-full p-2 text-xl sm:text-2xl btn-3d" title="おとのオン・オフ">
+        <!-- 音オン/オフボタン -->
+        <button id="btn-sound" onclick="toggleSound()" class="bg-slate-800/90 border-2 border-slate-500 rounded-full w-9 h-9 sm:w-10 sm:h-10 flex items-center justify-center text-base sm:text-lg shadow-lg active:scale-95 shrink-0" title="音のオン・オフ">
             🔊
         </button>
     </header>
 
     <!-- ==================== 1. タイトル＆ステージ選択画面 ==================== -->
-    <main id="screen-home" class="flex-1 flex flex-col items-center justify-between p-3 sm:p-4 overflow-hidden z-20">
+    <main id="screen-home" class="flex-1 w-full max-w-2xl mx-auto px-3 pb-3 flex flex-col justify-between min-h-0">
         <!-- タイトルロゴ -->
-        <div class="text-center shrink-0">
+        <div class="text-center shrink-0 mb-1">
             <div class="inline-block bg-purple-600 text-yellow-300 text-xs sm:text-sm font-black px-3 py-0.5 rounded-full border-2 border-yellow-300 mb-1 shadow">
-                v1.2.1 1ぷんかん タップバトル！
+                v1.3.0 1ぷんかん タップバトル！
             </div>
             <h1 class="text-3xl sm:text-5xl font-black text-transparent bg-clip-text bg-gradient-to-b from-yellow-200 via-yellow-400 to-orange-500 drop-shadow-[0_4px_4px_rgba(0,0,0,0.8)] tracking-wider">
                 おばけバスターズ！
             </h1>
         </div>
 
-        <!-- ステージ選択カード（タブレットでも溢れないようにここだけスクロール可能にする） -->
-        <div class="w-full max-w-md flex-1 overflow-y-auto space-y-2.5 my-2 px-1">
-            <h2 class="text-center text-base sm:text-lg font-black text-indigo-200 sticky top-0 bg-indigo-950/90 py-1 rounded-lg z-10">▼ ステージを えらぼう！ ▼</h2>
-            
+        <!-- ステージ選択カード（ここだけ縦スクロールして何ステージ増えても崩れない） -->
+        <div class="flex-1 overflow-y-auto space-y-2.5 bg-slate-900/60 p-3 rounded-3xl border-2 border-purple-400/40 backdrop-blur-sm min-h-0">
+            <h2 class="text-center text-base sm:text-lg font-black text-purple-200 sticky top-0 bg-slate-900/90 py-1 rounded-xl z-10">
+                👻 ステージを えらんでね！
+            </h2>
+
             <!-- ステージ1 -->
-            <button onclick="startGame(1)" class="w-full bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 border-4 border-emerald-200 rounded-2xl p-3 flex items-center justify-between btn-3d text-left">
+            <button onclick="startGame(1)" class="w-full bg-gradient-to-r from-emerald-600 to-teal-700 hover:from-emerald-500 hover:to-teal-600 border-4 border-emerald-300 rounded-2xl p-3 flex items-center justify-between btn-3d text-left">
                 <div>
                     <div class="flex items-center gap-2">
-                        <span class="bg-white text-emerald-700 font-black px-2 py-0.5 rounded-lg text-xs sm:text-sm">ステージ 1</span>
-                        <span class="text-yellow-200 font-bold text-xs sm:text-sm">★☆☆☆☆ かんたん</span>
+                        <span class="bg-emerald-950 text-emerald-300 font-black px-2 py-0.5 rounded-lg text-xs sm:text-sm">ステージ 1</span>
+                        <span class="text-yellow-300 font-bold text-xs sm:text-sm">★☆☆ かんたん</span>
                     </div>
-                    <div class="text-lg sm:text-xl font-black mt-0.5">夜のこうえん</div>
-                    <div class="text-xs text-emerald-100">よわい おばけが たくさん！</div>
+                    <div class="text-lg sm:text-xl font-black mt-0.5">おばけやしきの ろうか</div>
+                    <div class="text-xs text-emerald-100">よわい おばけが たくさん でるよ！</div>
                 </div>
                 <div class="text-right">
-                    <div class="text-[10px] sm:text-xs text-emerald-100">ハイスコア</div>
+                    <div class="text-[10px] sm:text-xs text-emerald-200">ハイスコア</div>
                     <div id="highscore-1" class="text-base sm:text-xl font-black text-yellow-300">0</div>
                 </div>
             </button>
 
             <!-- ステージ2 -->
-            <button onclick="startGame(2)" class="w-full bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-400 hover:to-orange-500 border-4 border-amber-200 rounded-2xl p-3 flex items-center justify-between btn-3d text-left">
+            <button onclick="startGame(2)" class="w-full bg-gradient-to-r from-amber-600 to-orange-700 hover:from-amber-500 hover:to-orange-600 border-4 border-amber-300 rounded-2xl p-3 flex items-center justify-between btn-3d text-left">
                 <div>
                     <div class="flex items-center gap-2">
-                        <span class="bg-white text-orange-700 font-black px-2 py-0.5 rounded-lg text-xs sm:text-sm">ステージ 2</span>
-                        <span class="text-yellow-200 font-bold text-xs sm:text-sm">★★☆☆☆ ふつう</span>
+                        <span class="bg-amber-950 text-amber-300 font-black px-2 py-0.5 rounded-lg text-xs sm:text-sm">ステージ 2</span>
+                        <span class="text-yellow-300 font-bold text-xs sm:text-sm">★★☆ ふつう</span>
                     </div>
-                    <div class="text-lg sm:text-xl font-black mt-0.5">ふしぎな学校</div>
-                    <div class="text-xs text-amber-100">ちょっと つよい ようかいも でるぞ！</div>
+                    <div class="text-lg sm:text-xl font-black mt-0.5">まよなかの はかば</div>
+                    <div class="text-xs text-amber-100">ちょっと タフな ようかいも とうじょう！</div>
                 </div>
                 <div class="text-right">
-                    <div class="text-[10px] sm:text-xs text-amber-100">ハイスコア</div>
+                    <div class="text-[10px] sm:text-xs text-amber-200">ハイスコア</div>
                     <div id="highscore-2" class="text-base sm:text-xl font-black text-yellow-300">0</div>
                 </div>
             </button>
 
             <!-- ステージ3 -->
-            <button onclick="startGame(3)" class="w-full bg-gradient-to-r from-rose-600 to-purple-700 hover:from-rose-500 hover:to-purple-600 border-4 border-rose-300 rounded-2xl p-3 flex items-center justify-between btn-3d text-left">
+            <button onclick="startGame(3)" class="w-full bg-gradient-to-r from-rose-600 to-purple-800 hover:from-rose-500 hover:to-purple-700 border-4 border-rose-300 rounded-2xl p-3 flex items-center justify-between btn-3d text-left">
                 <div>
                     <div class="flex items-center gap-2">
-                        <span class="bg-white text-rose-700 font-black px-2 py-0.5 rounded-lg text-xs sm:text-sm">ステージ 3</span>
-                        <span class="text-yellow-300 font-bold text-xs sm:text-sm">★★★☆☆ むずかしい</span>
+                        <span class="bg-rose-950 text-rose-300 font-black px-2 py-0.5 rounded-lg text-xs sm:text-sm">ステージ 3</span>
+                        <span class="text-yellow-300 font-bold text-xs sm:text-sm">★★★ むずかしい</span>
                     </div>
-                    <div class="text-lg sm:text-xl font-black mt-0.5">おばけやしき</div>
-                    <div class="text-xs text-rose-100">あかおに大王が ぞくぞく登場！</div>
+                    <div class="text-lg sm:text-xl font-black mt-0.5">だいようかい じごく</div>
+                    <div class="text-xs text-rose-100">つよい ぶきを かって いどもう！</div>
                 </div>
                 <div class="text-right">
-                    <div class="text-[10px] sm:text-xs text-rose-100">ハイスコア</div>
+                    <div class="text-[10px] sm:text-xs text-rose-200">ハイスコア</div>
                     <div id="highscore-3" class="text-base sm:text-xl font-black text-yellow-300">0</div>
                 </div>
             </button>
 
-            <!-- ステージ4 (NEW) -->
-            <button onclick="startGame(4)" class="w-full bg-gradient-to-r from-cyan-600 to-blue-800 hover:from-cyan-500 hover:to-blue-700 border-4 border-cyan-300 rounded-2xl p-3 flex items-center justify-between btn-3d text-left">
+            <!-- ステージ4 -->
+            <button onclick="startGame(4)" class="w-full bg-gradient-to-r from-cyan-700 to-blue-900 hover:from-cyan-600 hover:to-blue-800 border-4 border-cyan-300 rounded-2xl p-3 flex items-center justify-between btn-3d text-left">
                 <div>
                     <div class="flex items-center gap-2">
-                        <span class="bg-white text-blue-800 font-black px-2 py-0.5 rounded-lg text-xs sm:text-sm">ステージ 4</span>
-                        <span class="text-yellow-300 font-bold text-xs sm:text-sm">★★★★☆ げきむず</span>
-                        <span class="bg-pink-500 text-white text-[10px] font-black px-1.5 py-0.5 rounded">NEW</span>
+                        <span class="bg-cyan-950 text-cyan-300 font-black px-2 py-0.5 rounded-lg text-xs sm:text-sm">ステージ 4</span>
+                        <span class="text-yellow-300 font-bold text-xs sm:text-sm">★★★★ げきむず</span>
                     </div>
-                    <div class="text-lg sm:text-xl font-black mt-0.5">ようかいの森</div>
-                    <div class="text-xs text-cyan-100">しゅんかんいどうする にんじゃ出現！</div>
+                    <div class="text-lg sm:text-xl font-black mt-0.5">ようかいの もり</div>
+                    <div class="text-xs text-cyan-100">しゅんかんいどうする かげにんじゃ出現！</div>
                 </div>
                 <div class="text-right">
-                    <div class="text-[10px] sm:text-xs text-cyan-100">ハイスコア</div>
+                    <div class="text-[10px] sm:text-xs text-cyan-200">ハイスコア</div>
                     <div id="highscore-4" class="text-base sm:text-xl font-black text-yellow-300">0</div>
                 </div>
             </button>
 
-            <!-- ステージ5 (NEW) -->
+            <!-- ステージ5 -->
             <button onclick="startGame(5)" class="w-full bg-gradient-to-r from-fuchsia-700 via-red-800 to-slate-900 hover:from-fuchsia-600 hover:to-red-700 border-4 border-yellow-400 rounded-2xl p-3 flex items-center justify-between btn-3d text-left">
                 <div>
                     <div class="flex items-center gap-2">
                         <span class="bg-yellow-400 text-slate-900 font-black px-2 py-0.5 rounded-lg text-xs sm:text-sm">ステージ 5</span>
                         <span class="text-yellow-300 font-bold text-xs sm:text-sm">★★★★★ ちょうげきむず</span>
-                        <span class="bg-pink-500 text-white text-[10px] font-black px-1.5 py-0.5 rounded">NEW</span>
                     </div>
                     <div class="text-lg sm:text-xl font-black mt-0.5">まおうのしろ</div>
                     <div class="text-xs text-fuchsia-200">ガードする よろいむしゃも あらわれる！</div>
@@ -215,112 +233,152 @@
                     <div id="highscore-5" class="text-base sm:text-xl font-black text-yellow-300">0</div>
                 </div>
             </button>
-        </div>
 
-        <!-- ぶきや（ショップ）へ行くボタン（画面下部に常に表示） -->
-        <div class="w-full max-w-md shrink-0 pt-1">
-            <button onclick="openShop()" class="w-full bg-gradient-to-r from-yellow-400 via-amber-400 to-yellow-500 text-indigo-950 border-4 border-white rounded-2xl py-3 sm:py-3.5 font-black text-xl sm:text-2xl flex items-center justify-center gap-2 btn-3d shadow-xl">
-                <span>⚔️</span>
-                <span>ぶきや（パワーアップ）</span>
-                <span id="shop-badge" class="hidden bg-red-600 text-white text-xs px-2 py-1 rounded-full animate-bounce">かえるよ！</span>
+            <!-- ステージ6 (NEW) -->
+            <button onclick="startGame(6)" class="w-full bg-gradient-to-r from-violet-800 via-purple-900 to-indigo-950 hover:from-violet-700 hover:to-purple-800 border-4 border-violet-300 rounded-2xl p-3 flex items-center justify-between btn-3d text-left">
+                <div>
+                    <div class="flex items-center gap-2">
+                        <span class="bg-violet-300 text-indigo-950 font-black px-2 py-0.5 rounded-lg text-xs sm:text-sm">ステージ 6</span>
+                        <span class="text-yellow-300 font-bold text-xs sm:text-sm">★★★★★★ まかい</span>
+                        <span class="bg-pink-500 text-white text-[10px] font-black px-1.5 py-0.5 rounded">NEW</span>
+                    </div>
+                    <div class="text-lg sm:text-xl font-black mt-0.5">まじょのやかた</div>
+                    <div class="text-xs text-violet-200">なかまをよぶ魔女＆回復おばけ登場！</div>
+                </div>
+                <div class="text-right">
+                    <div class="text-[10px] sm:text-xs text-violet-200">ハイスコア</div>
+                    <div id="highscore-6" class="text-base sm:text-xl font-black text-yellow-300">0</div>
+                </div>
+            </button>
+
+            <!-- ステージ7 (NEW) -->
+            <button onclick="startGame(7)" class="w-full bg-gradient-to-r from-red-900 via-rose-950 to-black hover:from-red-800 hover:to-rose-900 border-4 border-amber-400 rounded-2xl p-3 flex items-center justify-between btn-3d text-left">
+                <div>
+                    <div class="flex items-center gap-2">
+                        <span class="bg-gradient-to-r from-yellow-300 to-amber-500 text-black font-black px-2 py-0.5 rounded-lg text-xs sm:text-sm">ステージ 7</span>
+                        <span class="text-amber-300 font-bold text-xs sm:text-sm">★★★★★★★ さいしゅう</span>
+                        <span class="bg-pink-500 text-white text-[10px] font-black px-1.5 py-0.5 rounded">NEW</span>
+                    </div>
+                    <div class="text-lg sm:text-xl font-black mt-0.5">だいまおうのめいきゅう</div>
+                    <div class="text-xs text-amber-200">きょだいか妖怪＆ぜんいん集合バトル！</div>
+                </div>
+                <div class="text-right">
+                    <div class="text-[10px] sm:text-xs text-amber-200">ハイスコア</div>
+                    <div id="highscore-7" class="text-base sm:text-xl font-black text-yellow-300">0</div>
+                </div>
             </button>
         </div>
     </main>
 
     <!-- ==================== 2. ぶきや（ショップ）画面 ==================== -->
-    <section id="screen-shop" class="hidden flex-1 flex flex-col p-4 overflow-hidden z-20">
-        <div class="flex justify-between items-center mb-3">
-            <h2 class="text-2xl sm:text-3xl font-black text-yellow-300 drop-shadow">⚔️ ぶきやさん</h2>
-            <button onclick="closeShop()" class="bg-slate-600 hover:bg-slate-500 border-2 border-white rounded-xl px-4 py-2 font-black text-base sm:text-lg btn-3d">
-                もどる ↩️
-            </button>
+    <section id="screen-shop" class="hidden flex-1 w-full max-w-2xl mx-auto px-4 pb-4 flex flex-col justify-between overflow-hidden">
+        <div class="text-center mb-2 shrink-0">
+            <h2 class="text-2xl sm:text-3xl font-black text-amber-300 drop-shadow">⚔️ 伝説の ぶきや ⚔️</h2>
+            <p class="text-xs sm:text-sm text-purple-200">コインで ぶきを かって 1タップの こうげき力を あげよう！</p>
         </div>
-        <p class="text-sm sm:text-base text-indigo-200 mb-3 font-bold">コインで つよい ぶきを かって そうびしよう！</p>
 
         <!-- 武器リスト（スクロール可能） -->
-        <div id="weapon-list" class="flex-1 overflow-y-auto space-y-3 pr-1 pb-4">
-            <!-- JSで動的に生成されます -->
+        <div id="weapon-list" class="flex-1 overflow-y-auto space-y-2.5 pr-1 my-1">
+            <!-- JSで武器カードを自動生成 -->
+        </div>
+
+        <!-- もどるボタン -->
+        <div class="pt-3 shrink-0">
+            <button onclick="closeShop()" class="w-full bg-slate-700 hover:bg-slate-600 text-white font-black text-xl py-3.5 rounded-2xl border-4 border-slate-400 btn-3d">
+                ⬅️ ステージえらびに もどる
+            </button>
         </div>
     </section>
 
-    <!-- ==================== 3. ゲームプレイ画面 ==================== -->
-    <section id="screen-game" class="hidden flex-1 flex flex-col relative overflow-hidden z-10">
-        <!-- ゲーム情報バー -->
-        <div class="bg-black/40 p-2 sm:p-3 flex justify-between items-center border-b-2 border-white/20 z-20">
+    <!-- ==================== 3. バトル（ゲームプレイ）画面 ==================== -->
+    <section id="screen-game" class="hidden flex-1 w-full max-w-4xl mx-auto px-3 pb-3 flex flex-col justify-between relative overflow-hidden">
+        <!-- バトル中のステータスバー -->
+        <div class="bg-slate-900/80 border-2 border-purple-400/50 rounded-2xl p-2 sm:p-3 flex items-center justify-between gap-2 z-20 shrink-0">
             <!-- 残り時間 -->
-            <div class="flex items-center gap-1 bg-indigo-900/90 border-2 border-cyan-400 rounded-xl px-3 py-1">
+            <div class="flex items-center gap-1.5 bg-slate-800 px-3 py-1 rounded-xl border border-slate-600">
                 <span class="text-lg sm:text-xl">⏱️</span>
-                <span id="game-timer" class="text-2xl sm:text-3xl font-black text-cyan-300">60</span>
-                <span class="text-xs sm:text-sm font-bold">びょう</span>
-            </div>
-
-            <!-- ピンチメーター（敵の数） -->
-            <div class="flex flex-col items-center">
-                <div class="text-xs font-bold text-rose-200 mb-0.5">おばけのかず (10たいでゲームオーバー！)</div>
-                <div id="ghost-count-dots" class="flex gap-1">
-                    <!-- 10個のドットをJSで生成 -->
+                <div>
+                    <div class="text-[10px] text-slate-300 leading-none">のこり時間</div>
+                    <div id="game-timer" class="text-xl sm:text-2xl font-black text-white leading-tight">60</div>
                 </div>
             </div>
 
-            <!-- スコア -->
-            <div class="text-right bg-indigo-900/90 border-2 border-pink-400 rounded-xl px-3 py-1">
-                <div class="text-[10px] sm:text-xs font-bold text-pink-200">スコア</div>
-                <div id="game-score" class="text-lg sm:text-2xl font-black text-white">0</div>
+            <!-- おばけの数（10体でゲームオーバー！） -->
+            <div id="ghost-count-box" class="flex items-center gap-1.5 bg-slate-800 px-3 py-1 rounded-xl border border-slate-600 transition-colors">
+                <span class="text-lg sm:text-xl">👻</span>
+                <div>
+                    <div class="text-[10px] text-slate-300 leading-none">おばけの数</div>
+                    <div class="text-lg sm:text-xl font-black leading-tight">
+                        <span id="game-ghost-count" class="text-emerald-400">0</span><span class="text-sm text-slate-400"> / 10</span>
+                    </div>
+                </div>
             </div>
+
+            <!-- 現在のスコア -->
+            <div class="flex items-center gap-1.5 bg-slate-800 px-3 py-1 rounded-xl border border-slate-600">
+                <span class="text-lg sm:text-xl">🏆</span>
+                <div class="text-right">
+                    <div class="text-[10px] text-slate-300 leading-none">スコア</div>
+                    <div id="game-score" class="text-xl sm:text-2xl font-black text-yellow-300 leading-tight">0</div>
+                </div>
+            </div>
+
+            <!-- ギブアップボタン -->
+            <button onclick="quitGame()" class="bg-rose-700 hover:bg-rose-600 text-xs font-bold px-2.5 py-2 rounded-xl border border-rose-400">
+                やめる
+            </button>
         </div>
 
-        <!-- ピンチ警告メッセージ -->
-        <div id="pinch-banner" class="hidden bg-red-600/90 text-white text-center font-black py-1 text-sm sm:text-base animate-pulse z-20">
-            ⚠️ ピンチ！おばけが いっぱいだ！タップして たおせ！ ⚠️
+        <!-- ピンチ警告バナー -->
+        <div id="pinch-banner" class="hidden absolute top-20 left-1/2 -translate-x-1/2 z-30 bg-red-600 text-white font-black text-sm sm:text-lg px-4 py-1 rounded-full border-2 border-yellow-300 shadow-lg animate-bounce whitespace-nowrap pointer-events-none">
+            ⚠️ ピンチ！おばけが いっぱいだ！いそいでタップ！ ⚠️
         </div>
 
-        <!-- おばけが出現するバトルフィールド -->
-        <div id="battle-field" class="flex-1 relative w-full h-full overflow-hidden">
-            <!-- ここにおばけが追加される -->
+        <!-- おばけ出現フィールド -->
+        <div id="battle-field" class="relative flex-1 w-full my-2 rounded-3xl bg-slate-900/50 border-2 border-purple-500/30 overflow-hidden shadow-inner">
+            <!-- ここに大きなおばけたちが動的に配置される -->
         </div>
 
-        <!-- ギブアップボタン（左下） -->
-        <button onclick="quitGame()" class="absolute bottom-3 left-3 bg-slate-800/80 hover:bg-slate-700 border-2 border-slate-400 text-xs sm:text-sm font-bold px-3 py-1.5 rounded-xl z-20">
-            やめる
-        </button>
+        <!-- ピンチ時の画面端赤枠エフェクト -->
+        <div id="pinch-border" class="hidden fixed inset-0 z-40 pinch-overlay border-8 border-red-500"></div>
     </section>
 
-    <!-- ==================== 4. 結果（リザルト）モーダル ==================== -->
-    <div id="modal-result" class="hidden fixed inset-0 bg-black/80 flex items-center justify-center p-4 z-50">
-        <div class="bg-gradient-to-b from-indigo-800 to-purple-950 border-4 border-yellow-400 rounded-3xl p-6 max-w-sm w-full text-center shadow-2xl transform transition-all">
-            <div id="result-title" class="text-3xl sm:text-4xl font-black text-yellow-300 mb-2 drop-shadow">
-                タイムアップ！
+    <!-- ==================== 4. 結果発表（リザルト）モーダル ==================== -->
+    <div id="modal-result" class="hidden fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div class="bg-gradient-to-b from-slate-800 to-slate-900 border-4 border-yellow-400 rounded-3xl max-w-md w-full p-6 text-center shadow-2xl transform transition-all">
+            <div id="result-badge" class="inline-block bg-yellow-400 text-slate-900 font-black px-4 py-1 rounded-full text-sm mb-2">
+                ステージクリア！
             </div>
-            <div id="result-subtitle" class="text-sm sm:text-base font-bold text-indigo-200 mb-4">
-                1ぷんかん よくがんばったね！
+            <h2 id="result-title" class="text-3xl sm:text-4xl font-black text-white mb-4">
+                たいへんよくできました！
+            </h2>
+
+            <!-- 成績ボックス -->
+            <div class="bg-slate-950/70 rounded-2xl p-4 space-y-3 border border-slate-700 mb-6">
+                <div class="flex justify-between items-center border-b border-slate-800 pb-2">
+                    <span class="text-slate-300 font-bold">たおした おばけ</span>
+                    <span class="text-xl font-black text-white"><span id="result-kills">0</span> ひき</span>
+                </div>
+                <div class="flex justify-between items-center border-b border-slate-800 pb-2">
+                    <span class="text-slate-300 font-bold">ゲットした コイン</span>
+                    <span class="text-xl font-black text-yellow-300">+<span id="result-coins">0</span> 🪙</span>
+                </div>
+                <div class="flex justify-between items-center pt-1">
+                    <span class="text-slate-300 font-bold">こんかいの スコア</span>
+                    <div class="text-right">
+                        <span id="result-new-record" class="hidden text-xs bg-red-500 text-white font-black px-2 py-0.5 rounded mr-1">NEW!</span>
+                        <span id="result-score" class="text-3xl font-black text-amber-400">0</span>
+                    </div>
+                </div>
             </div>
 
-            <!-- NEW RECORD バッジ -->
-            <div id="new-record-badge" class="hidden inline-block bg-gradient-to-r from-pink-500 to-yellow-500 text-white font-black px-4 py-1 rounded-full text-sm mb-3 animate-bounce shadow">
-                🎉 ハイスコア こうしん！ 🎉
-            </div>
-
-            <div class="bg-black/40 rounded-2xl p-4 mb-5 space-y-3 border-2 border-indigo-500/50">
-                <div class="flex justify-between items-center">
-                    <span class="text-indigo-200 font-bold">こんかいの スコア</span>
-                    <span id="result-score" class="text-2xl sm:text-3xl font-black text-white">0</span>
-                </div>
-                <div class="flex justify-between items-center border-t border-white/10 pt-2">
-                    <span class="text-yellow-200 font-bold">ゲットした コイン</span>
-                    <span class="text-xl sm:text-2xl font-black text-yellow-300">+<span id="result-coins">0</span> 🪙</span>
-                </div>
-                <div class="flex justify-between items-center border-t border-white/10 pt-2">
-                    <span class="text-emerald-200 font-bold">たおした かず</span>
-                    <span class="text-lg sm:text-xl font-black text-emerald-300"><span id="result-kills">0</span> たい</span>
-                </div>
-            </div>
-
+            <!-- アクションボタン -->
             <div class="space-y-3">
-                <button onclick="retryGame()" class="w-full bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 border-2 border-white rounded-xl py-3 font-black text-lg sm:text-xl btn-3d">
-                    もういちど あそぶ 🔄
+                <button onclick="retryGame()" class="w-full bg-gradient-to-r from-emerald-500 to-green-600 hover:from-emerald-400 hover:to-green-500 text-white font-black text-xl py-3.5 rounded-2xl border-4 border-emerald-200 btn-3d">
+                    🔄 もういちど あそぶ
                 </button>
-                <button onclick="goHomeFromResult()" class="w-full bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 border-2 border-white rounded-xl py-3 font-black text-lg sm:text-xl btn-3d">
-                    ステージ選択・ぶきやへ 🏠
+                <button onclick="backToHomeFromResult()" class="w-full bg-slate-700 hover:bg-slate-600 text-white font-bold text-lg py-3 rounded-2xl border-2 border-slate-500 btn-3d">
+                    🏠 ステージえらび・ぶきやへ
                 </button>
             </div>
         </div>
@@ -328,179 +386,276 @@
 
     <script>
         // ==================== ゲームデータ定義 ====================
-        
-        // 5種類のおばけ・妖怪データ（体力1〜5、見た目SVG、もらえるコインとスコア）
+
+        // おばけ＆妖怪データ（既存7種 ＋ v1.3新キャラ4種 ＝ 全11種）
         const GHOST_TYPES = [
             {
                 id: 1,
                 name: 'ちびおばけ',
                 maxHp: 1,
-                coin: 2,
+                coin: 5,
                 score: 100,
-                sizeClass: 'w-24 h-24 sm:w-28 sm:h-28', // 小学生向けに大きく！
-                color: '#e2e8f0',
+                ability: 'normal',
+                sizeClass: 'w-24 h-24 sm:w-28 sm:h-28',
+                color: '#ffffff',
                 svg: `<svg viewBox="0 0 100 100" class="w-full h-full drop-shadow-lg">
-                        <path d="M20,85 Q15,40 50,15 Q85,40 80,85 Q70,75 60,85 Q50,75 40,85 Q30,75 20,85 Z" fill="#f8fafc" stroke="#475569" stroke-width="4"/>
+                        <path d="M20,85 Q15,35 50,15 Q85,35 80,85 Q70,75 60,85 Q50,75 40,85 Q30,75 20,85 Z" fill="#f8fafc" stroke="#94a3b8" stroke-width="4"/>
                         <circle cx="38" cy="45" r="6" fill="#1e293b"/>
                         <circle cx="62" cy="45" r="6" fill="#1e293b"/>
                         <ellipse cx="50" cy="60" rx="8" ry="10" fill="#ef4444"/>
-                        <path d="M15,50 Q5,40 18,35" fill="none" stroke="#f8fafc" stroke-width="6" stroke-linecap="round"/>
-                        <path d="M85,50 Q95,40 82,35" fill="none" stroke="#f8fafc" stroke-width="6" stroke-linecap="round"/>
+                        <circle cx="28" cy="53" r="5" fill="#fda4af" opacity="0.8"/>
+                        <circle cx="72" cy="53" r="5" fill="#fda4af" opacity="0.8"/>
                       </svg>`
             },
             {
                 id: 2,
                 name: 'ちょうちんおばけ',
                 maxHp: 2,
-                coin: 5,
+                coin: 12,
                 score: 250,
+                ability: 'normal',
                 sizeClass: 'w-28 h-28 sm:w-32 sm:h-32',
                 color: '#fb923c',
                 svg: `<svg viewBox="0 0 100 100" class="w-full h-full drop-shadow-lg">
-                        <rect x="35" y="8" width="30" height="8" rx="4" fill="#334155"/>
-                        <rect x="35" y="84" width="30" height="8" rx="4" fill="#334155"/>
-                        <ellipse cx="50" cy="50" rx="34" ry="36" fill="#fb923c" stroke="#9a3412" stroke-width="4"/>
-                        <path d="M25,30 Q50,20 75,30 M20,70 Q50,80 80,70" fill="none" stroke="#c2410c" stroke-width="3"/>
-                        <circle cx="50" cy="40" r="12" fill="#fff" stroke="#1e293b" stroke-width="3"/>
-                        <circle cx="50" cy="40" r="5" fill="#1e293b"/>
-                        <path d="M28,58 Q50,72 72,58 Z" fill="#7f1d1d"/>
-                        <path d="M42,63 Q50,88 58,63 Z" fill="#f43f5e"/>
+                        <rect x="35" y="10" width="30" height="8" rx="4" fill="#475569"/>
+                        <ellipse cx="50" cy="52" rx="34" ry="36" fill="#fb923c" stroke="#9a3412" stroke-width="4"/>
+                        <path d="M22,38 Q50,45 78,38 M18,55 Q50,62 82,55" fill="none" stroke="#ea580c" stroke-width="3"/>
+                        <circle cx="50" cy="34" r="11" fill="#fef08a" stroke="#1e293b" stroke-width="3"/>
+                        <circle cx="50" cy="34" r="5" fill="#1e293b"/>
+                        <path d="M28,60 Q50,78 72,60" fill="#7f1d1d" stroke="#1e293b" stroke-width="3"/>
+                        <path d="M44,66 Q50,92 58,66" fill="#f43f5e" stroke="#be123c" stroke-width="2"/>
+                        <rect x="35" y="84" width="30" height="8" rx="4" fill="#475569"/>
                       </svg>`
             },
             {
                 id: 3,
-                name: 'ひとつめこぞう',
+                name: 'からかさこぞう',
                 maxHp: 3,
-                coin: 10,
-                score: 450,
+                coin: 22,
+                score: 500,
+                ability: 'normal',
                 sizeClass: 'w-28 h-28 sm:w-32 sm:h-32',
-                color: '#38bdf8',
+                color: '#a855f7',
                 svg: `<svg viewBox="0 0 100 100" class="w-full h-full drop-shadow-lg">
-                        <path d="M25,90 L30,55 L70,55 L75,90 Z" fill="#0284c7" stroke="#0c4a6e" stroke-width="4"/>
-                        <circle cx="50" cy="42" r="28" fill="#fde047" stroke="#854d0e" stroke-width="4"/>
-                        <path d="M22,35 Q50,5 78,35 Z" fill="#1e293b"/>
-                        <circle cx="50" cy="42" r="13" fill="#fff" stroke="#1e293b" stroke-width="3"/>
-                        <circle cx="50" cy="42" r="6" fill="#dc2626"/>
-                        <path d="M40,60 Q50,53 60,60" fill="none" stroke="#854d0e" stroke-width="4" stroke-linecap="round"/>
+                        <path d="M12,50 Q50,5 88,50 Q70,44 50,50 Q30,44 12,50 Z" fill="#a855f7" stroke="#581c87" stroke-width="4"/>
+                        <rect x="46" y="50" width="8" height="36" rx="3" fill="#d97706" stroke="#78350f" stroke-width="3"/>
+                        <path d="M36,86 L64,86 L60,94 L40,94 Z" fill="#fbbf24" stroke="#78350f" stroke-width="3"/>
+                        <circle cx="50" cy="32" r="10" fill="#ffffff" stroke="#1e293b" stroke-width="3"/>
+                        <circle cx="50" cy="32" r="5" fill="#dc2626"/>
+                        <path d="M35,44 Q50,56 65,44" fill="#ef4444" stroke="#1e293b" stroke-width="2"/>
                       </svg>`
             },
             {
                 id: 4,
-                name: 'からかさおばけ',
+                name: 'がいこつナイト',
                 maxHp: 4,
-                coin: 18,
-                score: 700,
+                coin: 35,
+                score: 850,
+                ability: 'normal',
                 sizeClass: 'w-32 h-32 sm:w-36 sm:h-36',
-                color: '#a855f7',
+                color: '#cbd5e1',
                 svg: `<svg viewBox="0 0 100 100" class="w-full h-full drop-shadow-lg">
-                        <rect x="46" y="55" width="8" height="35" rx="3" fill="#d97706" stroke="#78350f" stroke-width="3"/>
-                        <path d="M38,90 L62,90 L58,82 L42,82 Z" fill="#fef08a" stroke="#78350f" stroke-width="3"/>
-                        <path d="M12,55 Q50,5 88,55 Q70,48 50,55 Q30,48 12,55 Z" fill="#9333ea" stroke="#4c1d95" stroke-width="4"/>
-                        <polygon points="50,5 45,15 55,15" fill="#facc15"/>
-                        <circle cx="50" cy="35" r="11" fill="#fff" stroke="#1e293b" stroke-width="3"/>
-                        <circle cx="50" cy="35" r="5" fill="#1e293b"/>
-                        <path d="M35,48 Q50,62 65,48" fill="none" stroke="#f43f5e" stroke-width="6" stroke-linecap="round"/>
+                        <path d="M25,45 Q25,12 50,12 Q75,12 75,45 Q75,62 65,68 L65,84 L35,84 L35,68 Q25,62 25,45 Z" fill="#e2e8f0" stroke="#475569" stroke-width="4"/>
+                        <circle cx="38" cy="44" r="9" fill="#0f172a"/>
+                        <circle cx="62" cy="44" r="9" fill="#0f172a"/>
+                        <circle cx="38" cy="44" r="3" fill="#38bdf8"/>
+                        <circle cx="62" cy="44" r="3" fill="#38bdf8"/>
+                        <polygon points="50,52 45,62 55,62" fill="#334155"/>
+                        <line x1="42" y1="72" x2="42" y2="84" stroke="#475569" stroke-width="3"/>
+                        <line x1="50" y1="72" x2="50" y2="84" stroke="#475569" stroke-width="3"/>
+                        <line x1="58" y1="72" x2="58" y2="84" stroke="#475569" stroke-width="3"/>
+                        <path d="M22,30 L78,30 L72,16 L50,24 L28,16 Z" fill="#eab308" stroke="#854d0e" stroke-width="3"/>
                       </svg>`
             },
             {
                 id: 5,
                 name: 'あかおに大王',
                 maxHp: 5,
-                coin: 30,
-                score: 1200,
+                coin: 55,
+                score: 1500,
+                ability: 'normal',
                 sizeClass: 'w-36 h-36 sm:w-40 sm:h-40',
                 color: '#ef4444',
                 svg: `<svg viewBox="0 0 100 100" class="w-full h-full drop-shadow-xl">
-                        <polygon points="30,25 22,5 40,20" fill="#facc15" stroke="#854d0e" stroke-width="3"/>
-                        <polygon points="70,25 78,5 60,20" fill="#facc15" stroke="#854d0e" stroke-width="3"/>
-                        <rect x="20" y="20" width="60" height="68" rx="22" fill="#ef4444" stroke="#7f1d1d" stroke-width="4"/>
-                        <path d="M22,28 Q35,12 50,24 Q65,12 78,28" fill="#1e293b"/>
-                        <path d="M28,42 L45,48" stroke="#1e293b" stroke-width="5" stroke-linecap="round"/>
-                        <path d="M72,42 L55,48" stroke="#1e293b" stroke-width="5" stroke-linecap="round"/>
-                        <circle cx="37" cy="52" r="6" fill="#fef08a"/>
-                        <circle cx="63" cy="52" r="6" fill="#fef08a"/>
-                        <path d="M32,72 Q50,62 68,72" fill="none" stroke="#1e293b" stroke-width="5" stroke-linecap="round"/>
-                        <polygon points="36,70 40,60 44,69" fill="#fff"/>
-                        <polygon points="64,70 60,60 56,69" fill="#fff"/>
+                        <polygon points="28,28 20,6 40,22" fill="#fef08a" stroke="#ca8a04" stroke-width="3"/>
+                        <polygon points="72,28 80,6 60,22" fill="#fef08a" stroke="#ca8a04" stroke-width="3"/>
+                        <rect x="20" y="22" width="60" height="62" rx="24" fill="#ef4444" stroke="#7f1d1d" stroke-width="4"/>
+                        <path d="M28,38 L45,44 M72,38 L55,44" stroke="#1e293b" stroke-width="5" stroke-linecap="round"/>
+                        <circle cx="37" cy="48" r="6" fill="#fef08a"/>
+                        <circle cx="63" cy="48" r="6" fill="#fef08a"/>
+                        <circle cx="37" cy="48" r="3" fill="#000"/>
+                        <circle cx="63" cy="48" r="3" fill="#000"/>
+                        <path d="M30,68 Q50,58 70,68 L66,78 Q50,70 34,78 Z" fill="#450a0a"/>
+                        <polygon points="35,68 38,59 42,67" fill="#fff"/>
+                        <polygon points="65,68 62,59 58,67" fill="#fff"/>
                       </svg>`
             },
             {
                 id: 6,
                 name: 'かげにんじゃ',
                 maxHp: 4,
-                coin: 35,
-                score: 1500,
-                ability: 'teleport', // 瞬間移動する特殊能力
+                coin: 45,
+                score: 1800,
+                ability: 'teleport', // 瞬間移動（残りHPはそのまま）
                 sizeClass: 'w-32 h-32 sm:w-36 sm:h-36',
-                color: '#6366f1',
+                color: '#38bdf8',
                 svg: `<svg viewBox="0 0 100 100" class="w-full h-full drop-shadow-xl">
-                        <circle cx="50" cy="48" r="32" fill="#1e1b4b" stroke="#4f46e5" stroke-width="4"/>
-                        <path d="M22,38 Q50,25 78,38 L75,46 Q50,35 25,46 Z" fill="#ef4444"/>
-                        <polygon points="75,38 92,30 85,42" fill="#ef4444"/>
-                        <polygon points="75,44 90,50 82,38" fill="#dc2626"/>
-                        <rect x="28" y="44" width="44" height="14" rx="7" fill="#fde047"/>
-                        <polygon points="33,48 45,51 33,54" fill="#1e1b4b"/>
-                        <polygon points="67,48 55,51 67,54" fill="#1e1b4b"/>
-                        <path d="M35,76 L50,65 L65,76 L58,88 L42,88 Z" fill="#312e81" stroke="#6366f1" stroke-width="3"/>
+                        <circle cx="50" cy="52" r="34" fill="#1e293b" stroke="#38bdf8" stroke-width="4"/>
+                        <rect x="24" y="38" width="52" height="18" rx="8" fill="#fed7aa"/>
+                        <path d="M28,42 L44,47 M72,42 L56,47" stroke="#0f172a" stroke-width="4" stroke-linecap="round"/>
+                        <circle cx="38" cy="49" r="4" fill="#dc2626"/>
+                        <circle cx="62" cy="49" r="4" fill="#dc2626"/>
+                        <path d="M18,34 L82,34 L76,26 L24,26 Z" fill="#0284c7"/>
+                        <polygon points="50,18 54,28 64,28 56,34 59,44 50,38 41,44 44,34 36,28 46,28" fill="#e2e8f0" transform="scale(0.55) translate(41, 14)"/>
+                        <path d="M74,66 L90,58 L84,74 Z" fill="#0284c7"/>
                       </svg>`
             },
             {
                 id: 7,
                 name: 'よろいむしゃ',
                 maxHp: 5,
-                coin: 50,
-                score: 2000,
-                ability: 'guard', // ガードする特殊能力
+                coin: 70,
+                score: 2400,
+                ability: 'guard', // 定期的にガード状態になる
                 sizeClass: 'w-36 h-36 sm:w-40 sm:h-40',
-                color: '#10b981',
+                color: '#facc15',
                 svg: `<svg viewBox="0 0 100 100" class="w-full h-full drop-shadow-xl">
-                        <path d="M25,45 Q50,10 75,45 L82,65 L18,65 Z" fill="#065f46" stroke="#34d399" stroke-width="4"/>
-                        <polygon points="50,8 38,28 50,22 62,28" fill="#fbbf24" stroke="#b45309" stroke-width="2"/>
-                        <path d="M25,25 L10,12 L22,35 Z" fill="#fbbf24"/>
-                        <path d="M75,25 L90,12 L78,35 Z" fill="#fbbf24"/>
-                        <rect x="30" y="45" width="40" height="35" rx="8" fill="#1e293b" stroke="#94a3b8" stroke-width="3"/>
+                        <path d="M20,46 Q20,16 50,16 Q80,16 80,46 L86,62 L14,62 Z" fill="#312e81" stroke="#facc15" stroke-width="4"/>
+                        <path d="M50,24 L30,8 L45,28 L50,12 L55,28 L70,8 Z" fill="#facc15" stroke="#ca8a04" stroke-width="2"/>
+                        <rect x="28" y="46" width="44" height="34" rx="10" fill="#1e1b4b" stroke="#94a3b8" stroke-width="3"/>
                         <circle cx="40" cy="56" r="5" fill="#34d399"/>
                         <circle cx="60" cy="56" r="5" fill="#34d399"/>
                         <path d="M35,70 L45,66 L50,70 L55,66 L65,70" fill="none" stroke="#f8fafc" stroke-width="4" stroke-linecap="round"/>
                       </svg>`
+            },
+            {
+                id: 8,
+                name: 'やみのまじょ',
+                maxHp: 6,
+                coin: 80,
+                score: 3000,
+                ability: 'witch', // 出現時に仲間を3体召喚。仲間がいる間は無敵！画面に1体まで
+                sizeClass: 'w-36 h-36 sm:w-40 sm:h-40',
+                color: '#c084fc',
+                svg: `<svg viewBox="0 0 100 100" class="w-full h-full drop-shadow-xl">
+                        <polygon points="50,4 15,36 85,36" fill="#3b0764" stroke="#c084fc" stroke-width="3"/>
+                        <ellipse cx="50" cy="36" rx="42" ry="8" fill="#581c87" stroke="#c084fc" stroke-width="3"/>
+                        <rect x="42" y="26" width="16" height="8" rx="2" fill="#facc15"/>
+                        <circle cx="50" cy="54" r="22" fill="#f3e8ff" stroke="#6b21a8" stroke-width="3"/>
+                        <circle cx="42" cy="50" r="4" fill="#dc2626"/>
+                        <circle cx="58" cy="50" r="4" fill="#dc2626"/>
+                        <path d="M42,62 Q50,68 58,62" fill="none" stroke="#6b21a8" stroke-width="3" stroke-linecap="round"/>
+                        <path d="M26,74 L50,68 L74,74 L80,94 L20,94 Z" fill="#4c1d95" stroke="#a855f7" stroke-width="3"/>
+                        <circle cx="82" cy="60" r="8" fill="#38bdf8" stroke="#fff" stroke-width="2"/>
+                        <line x1="82" y1="68" x2="82" y2="95" stroke="#fbbf24" stroke-width="4" stroke-linecap="round"/>
+                      </svg>`
+            },
+            {
+                id: 9,
+                name: 'いやしおばけ',
+                maxHp: 3,
+                coin: 40,
+                score: 1600,
+                ability: 'healer', // 仲間のHPを回復させる
+                sizeClass: 'w-28 h-28 sm:w-32 sm:h-32',
+                color: '#4ade80',
+                svg: `<svg viewBox="0 0 100 100" class="w-full h-full drop-shadow-lg">
+                        <path d="M22,85 Q18,40 50,18 Q82,40 78,85 Q68,76 60,85 Q50,76 40,85 Q32,76 22,85 Z" fill="#dcfce7" stroke="#16a34a" stroke-width="4"/>
+                        <rect x="44" y="22" width="12" height="4" rx="1" fill="#ef4444"/>
+                        <rect x="48" y="18" width="4" height="12" rx="1" fill="#ef4444"/>
+                        <path d="M34,46 Q39,40 44,46" fill="none" stroke="#15803d" stroke-width="4" stroke-linecap="round"/>
+                        <path d="M56,46 Q61,40 66,46" fill="none" stroke="#15803d" stroke-width="4" stroke-linecap="round"/>
+                        <circle cx="50" cy="58" r="6" fill="#f43f5e"/>
+                        <circle cx="28" cy="54" r="5" fill="#fda4af" opacity="0.7"/>
+                        <circle cx="72" cy="54" r="5" fill="#fda4af" opacity="0.7"/>
+                      </svg>`
+            },
+            {
+                id: 10,
+                name: 'おおにゅうどう',
+                maxHp: 8,
+                coin: 90,
+                score: 3500,
+                ability: 'giant_taunt', // どんどん大きくなり、先に倒さないと他を攻撃できない
+                sizeClass: 'w-32 h-32 sm:w-36 sm:h-36',
+                color: '#f97316',
+                svg: `<svg viewBox="0 0 100 100" class="w-full h-full drop-shadow-2xl">
+                        <path d="M18,92 L24,52 Q50,42 76,52 L82,92 Z" fill="#7c2d12" stroke="#fdba74" stroke-width="4"/>
+                        <circle cx="50" cy="36" r="28" fill="#fed7aa" stroke="#9a3412" stroke-width="4"/>
+                        <path d="M32,26 L46,32" stroke="#1e293b" stroke-width="5" stroke-linecap="round"/>
+                        <path d="M68,26 L54,32" stroke="#1e293b" stroke-width="5" stroke-linecap="round"/>
+                        <circle cx="39" cy="38" r="5" fill="#dc2626"/>
+                        <circle cx="61" cy="38" r="5" fill="#dc2626"/>
+                        <path d="M34,52 Q50,44 66,52" fill="none" stroke="#7f1d1d" stroke-width="5" stroke-linecap="round"/>
+                        <circle cx="50" cy="14" r="6" fill="#facc15"/>
+                      </svg>`
+            },
+            {
+                id: 11,
+                name: 'ちょこまかゴースト',
+                maxHp: 1,
+                coin: 8,
+                score: 400,
+                ability: 'fast_move', // 小さくて画面内を素早く動き回る
+                sizeClass: 'w-20 h-20 sm:w-24 sm:h-24',
+                color: '#38bdf8',
+                svg: `<svg viewBox="0 0 100 100" class="w-full h-full drop-shadow-md">
+                        <path d="M25,80 Q20,35 50,15 Q80,35 75,80 Q65,70 50,80 Q35,70 25,80 Z" fill="#bae6fd" stroke="#0284c7" stroke-width="5"/>
+                        <circle cx="40" cy="45" r="7" fill="#0f172a"/>
+                        <circle cx="60" cy="45" r="7" fill="#0f172a"/>
+                        <circle cx="42" cy="43" r="2.5" fill="#fff"/>
+                        <circle cx="62" cy="43" r="2.5" fill="#fff"/>
+                        <path d="M43,58 Q50,66 57,58" fill="none" stroke="#0284c7" stroke-width="4" stroke-linecap="round"/>
+                        <path d="M12,42 L24,48 M88,42 L76,48" stroke="#38bdf8" stroke-width="5" stroke-linecap="round"/>
+                      </svg>`
             }
         ];
 
-        // 武器リスト（コインで購入して装備すると1タップの攻撃力アップ！）
+        // 武器ショップデータ
         const WEAPONS = [
-            { id: 0, name: 'しんぶんし', atk: 1, price: 0, icon: '🗞️', desc: 'まるめた しんぶんし。まずは ここから！' },
-            { id: 1, name: 'ピコピコハンマー', atk: 2, price: 30, icon: '🔨', desc: 'たたいて 2ダメージ！ちびおばけは 一撃！' },
-            { id: 2, name: '木のけん', atk: 3, price: 100, icon: '🗡️', desc: 'ゆうしゃの けん！こうげきりょく 3！' },
-            { id: 3, name: 'まほうのつえ', atk: 4, price: 250, icon: '🪄', desc: 'キラキラパワーで 4ダメージ！' },
-            { id: 4, name: 'でんせつの聖剣', atk: 5, price: 500, icon: '⚔️', desc: 'さいきょうの ぶき！あかおに大王も 一撃だ！' }
+            { id: 0, name: '木のぼう', atk: 1, price: 0, icon: '🥢', desc: 'さいしょに もっている ふつうの ぼう' },
+            { id: 1, name: 'ピコピコハンマー', atk: 2, price: 60, icon: '🔨', desc: '1タップで 2ダメージ！ よわい敵は 一撃だ！' },
+            { id: 2, name: 'はがねのつるぎ', atk: 3, price: 180, icon: '🗡️', desc: '1タップで 3ダメージ！ きれあじ ばつぐん！' },
+            { id: 3, name: 'いなずまのステッキ', atk: 4, price: 400, icon: '⚡', desc: '1タップで 4ダメージ！ かみなりの ちから！' },
+            { id: 4, name: 'でんせつの聖剣', atk: 5, price: 800, icon: '👑', desc: '1タップで 5ダメージ！ 大王も 一撃で 撃破！' }
         ];
 
-        // ステージ設定（出現間隔と、どの種類のおばけが出やすいかの重み付け）
+        // ステージ別の出現設定
         const STAGES = {
             1: {
-                name: '夜のこうえん',
-                spawnInterval: 1100, // 1.1秒ごとに1体出現
-                weights: [50, 30, 15, 5, 0] // 体力1〜2が中心
+                name: 'おばけやしきの ろうか',
+                spawnInterval: 950,
+                weights: [55, 30, 15, 0, 0, 0, 0, 0, 0, 0, 0]
             },
             2: {
-                name: 'ふしぎな学校',
-                spawnInterval: 950,
-                weights: [20, 30, 30, 15, 5] // 体力2〜4が中心
+                name: 'まよなかの はかば',
+                spawnInterval: 850,
+                weights: [25, 30, 25, 15, 5, 0, 0, 0, 0, 0, 0]
             },
             3: {
-                name: 'おばけやしき',
-                spawnInterval: 800, // 0.8秒ごとに出現！ピンチになりやすい
-                weights: [5, 15, 25, 30, 25, 0, 0] // 体力3〜5の強い敵がメイン
+                name: 'だいようかい じごく',
+                spawnInterval: 780,
+                weights: [10, 15, 25, 25, 25, 0, 0, 0, 0, 0, 0]
             },
             4: {
-                name: 'ようかいの森',
-                spawnInterval: 780,
-                weights: [0, 10, 20, 25, 20, 25, 0] // 瞬間移動する「かげにんじゃ」が登場！
+                name: 'ようかいの もり',
+                spawnInterval: 750,
+                weights: [5, 10, 20, 20, 15, 30, 0, 0, 0, 0, 0] // 瞬間移動「かげにんじゃ」出現！
             },
             5: {
                 name: 'まおうのしろ',
                 spawnInterval: 720,
-                weights: [0, 0, 15, 20, 20, 20, 25] // ガードする「よろいむしゃ」も総出演！
+                weights: [0, 0, 15, 20, 20, 20, 25, 0, 0, 0, 0] // ガードする「よろいむしゃ」も総出演！
+            },
+            6: {
+                name: 'まじょのやかた',
+                spawnInterval: 750,
+                weights: [0, 0, 10, 10, 10, 10, 10, 12, 14, 0, 24] // 魔女・回復・動き回るおばけが登場！
+            },
+            7: {
+                name: 'だいまおうのめいきゅう',
+                spawnInterval: 700,
+                weights: [0, 0, 5, 10, 10, 12, 13, 10, 12, 10, 18] // 巨大化おおにゅうどう含む総力戦！
             }
         };
 
@@ -509,26 +664,11 @@
             coins: 0,
             ownedWeapons: [0], // 持っている武器IDの配列
             equippedWeaponId: 0,
-            highScores: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 }
+            highScores: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0, 7: 0 }
         };
 
-        // ゲームプレイ中の変数
-        let currentStageId = 1;
-        let isPlaying = false;
-        let timeLeft = 60;
-        let score = 0;
-        let earnedCoins = 0;
-        let kills = 0;
-        let activeGhosts = []; // 画面上にいるおばけオブジェクト配列
-        let nextGhostUniqueId = 1;
-
-        let timerInterval = null;
-        let spawnInterval = null;
-        let abilityInterval = null;
-        let soundEnabled = true;
-
-        // ローカルストレージからセーブデータを読み込み（既存データを維持して拡張）
-        function loadData() {
+        // ローカルストレージからセーブデータを読み込み（既存v1のコイン・武器を完全に引き継ぎ）
+        function loadSaveData() {
             try {
                 const saved = localStorage.getItem('obakeBustersSave_v1');
                 if (saved) {
@@ -537,84 +677,89 @@
                         ...playerData,
                         ...parsed,
                         highScores: {
-                            1: 0, 2: 0, 3: 0, 4: 0, 5: 0,
+                            1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0, 7: 0,
                             ...(parsed.highScores || {})
                         }
                     };
                 }
             } catch (e) {
-                console.warn('セーブデータの読み込みに失敗しました', e);
+                console.warn('セーブデータの読み込みに失敗しました:', e);
             }
-            updateHeaderUI();
-            updateHomeUI();
         }
 
-        // セーブデータを保存
-        function saveData() {
+        function saveGameData() {
             try {
                 localStorage.setItem('obakeBustersSave_v1', JSON.stringify(playerData));
             } catch (e) {
-                console.warn('セーブデータの保存に失敗しました', e);
+                console.warn('セーブデータの保存に失敗しました:', e);
             }
         }
 
         // ==================== サウンド効果（Tone.js） ====================
         let synth = null;
+        let isSoundOn = true;
+
         function initAudio() {
             if (!synth && typeof Tone !== 'undefined') {
-                synth = new Tone.PolySynth(Tone.Synth).toDestination();
-                synth.volume.value = -8;
+                synth = new Tone.PolySynth(Tone.Synth, {
+                    oscillator: { type: 'triangle' },
+                    envelope: { attack: 0.01, decay: 0.1, sustain: 0.05, release: 0.2 }
+                }).toDestination();
+                synth.volume.value = -6;
             }
+            if (Tone.context && Tone.context.state !== 'running') {
+                Tone.start();
+            }
+        }
+
+        function toggleSound() {
+            isSoundOn = !isSoundOn;
+            document.getElementById('btn-sound').textContent = isSoundOn ? '🔊' : '🔇';
         }
 
         function playSound(type) {
-            if (!soundEnabled) return;
-            initAudio();
-            if (!synth) return;
-
+            if (!isSoundOn) return;
             try {
-                if (Tone.context.state !== 'running') {
-                    Tone.context.resume();
-                }
+                initAudio();
+                if (!synth) return;
                 const now = Tone.now();
                 if (type === 'hit') {
-                    // ポコッという打撃音
-                    synth.triggerAttackRelease('C4', '32n', now);
+                    synth.triggerAttackRelease('C5', '32n', now);
                 } else if (type === 'kill') {
-                    // テレレッという撃破音
                     synth.triggerAttackRelease(['E5', 'G5', 'C6'], '16n', now);
-                } else if (type === 'buy') {
-                    // チャリーン！という購入音
-                    synth.triggerAttackRelease(['B5', 'E6'], '8n', now);
+                } else if (type === 'coin') {
+                    synth.triggerAttackRelease(['B5', 'E6'], '16n', now);
                 } else if (type === 'guard') {
-                    // カキン！というガード弾かれ音
-                    synth.triggerAttackRelease(['G5', 'F#5'], '32n', now);
+                    // ガードで弾かれた金属音
+                    synth.triggerAttackRelease(['F#3', 'G3'], '16n', now);
                 } else if (type === 'teleport') {
                     // シュッ！という瞬間移動音
                     synth.triggerAttackRelease(['C5', 'G5'], '32n', now);
+                } else if (type === 'heal') {
+                    // キラキラ回復音
+                    synth.triggerAttackRelease(['A4', 'C#5', 'E5'], '16n', now);
+                } else if (type === 'summon') {
+                    // 召喚音
+                    synth.triggerAttackRelease(['D4', 'F4', 'A4', 'D5'], '16n', now);
                 } else if (type === 'button') {
                     synth.triggerAttackRelease('G4', '32n', now);
                 } else if (type === 'gameover') {
-                    synth.triggerAttackRelease(['G3', 'F3', 'E3', 'C3'], '8n', now);
+                    synth.triggerAttackRelease(['E4', 'D4', 'C4'], '8n', now);
+                } else if (type === 'clear') {
+                    synth.triggerAttackRelease(['C5', 'E5', 'G5', 'C6'], '8n', now);
                 }
             } catch (e) {
-                // 音声エラーは無視してゲーム進行を優先
+                // 音声再生エラーは無視して進行を止めない
             }
         }
 
-        document.getElementById('sound-toggle').addEventListener('click', () => {
-            soundEnabled = !soundEnabled;
-            document.getElementById('sound-toggle').textContent = soundEnabled ? '🔊' : '🔇';
-            if (soundEnabled) playSound('button');
-        });
-
         // ==================== UI更新関数 ====================
         function updateHeaderUI() {
-            document.getElementById('coin-display').textContent = playerData.coins;
-            const weapon = WEAPONS.find(w => w.id === playerData.equippedWeaponId) || WEAPONS[0];
-            document.getElementById('current-weapon-icon').textContent = weapon.icon;
-            document.getElementById('current-weapon-name').textContent = weapon.name;
-            document.getElementById('current-weapon-atk').textContent = weapon.atk;
+            document.getElementById('header-coins').textContent = playerData.coins;
+            const currentWeapon = WEAPONS.find(w => w.id === playerData.equippedWeaponId) || WEAPONS[0];
+            document.getElementById('header-weapon-icon').textContent = currentWeapon.icon;
+            document.getElementById('header-weapon-name').textContent = currentWeapon.name;
+            document.getElementById('header-weapon-atk').textContent = currentWeapon.atk;
         }
 
         function updateHomeUI() {
@@ -623,6 +768,8 @@
             document.getElementById('highscore-3').textContent = playerData.highScores[3] || 0;
             document.getElementById('highscore-4').textContent = playerData.highScores[4] || 0;
             document.getElementById('highscore-5').textContent = playerData.highScores[5] || 0;
+            document.getElementById('highscore-6').textContent = playerData.highScores[6] || 0;
+            document.getElementById('highscore-7').textContent = playerData.highScores[7] || 0;
 
             // 買える未所持の武器があるかチェックしてバッジ表示
             const canBuyNew = WEAPONS.some(w => !playerData.ownedWeapons.includes(w.id) && playerData.coins >= w.price);
@@ -634,12 +781,12 @@
             }
         }
 
-        // ==================== ショップ画面ロジック ====================
+        // ==================== ぶきや（ショップ）機能 ====================
         function openShop() {
             playSound('button');
             document.getElementById('screen-home').classList.add('hidden');
             document.getElementById('screen-shop').classList.remove('hidden');
-            renderShopList();
+            renderWeaponList();
         }
 
         function closeShop() {
@@ -649,73 +796,97 @@
             updateHomeUI();
         }
 
-        function renderShopList() {
-            const listEl = document.getElementById('weapon-list');
-            listEl.innerHTML = '';
+        function renderWeaponList() {
+            const container = document.getElementById('weapon-list');
+            container.innerHTML = '';
 
             WEAPONS.forEach(weapon => {
                 const isOwned = playerData.ownedWeapons.includes(weapon.id);
                 const isEquipped = playerData.equippedWeaponId === weapon.id;
                 const canAfford = playerData.coins >= weapon.price;
 
-                const card = document.createElement('div');
-                card.className = `p-3 sm:p-4 rounded-2xl border-4 flex items-center justify-between gap-3 ${
-                    isEquipped ? 'bg-indigo-800/90 border-yellow-400' : 'bg-indigo-950/90 border-indigo-700'
-                }`;
-
-                let actionBtnHtml = '';
+                let actionButtonHtml = '';
                 if (isEquipped) {
-                    actionBtnHtml = `<span class="bg-yellow-400 text-indigo-950 font-black px-3 py-2 rounded-xl text-sm sm:text-base whitespace-nowrap">そうびちゅう</span>`;
+                    actionButtonHtml = `<span class="bg-sky-500 text-white font-black px-4 py-2 rounded-xl text-sm sm:text-base border-2 border-sky-200">そうびちゅう</span>`;
                 } else if (isOwned) {
-                    actionBtnHtml = `<button onclick="equipWeapon(${weapon.id})" class="bg-emerald-500 hover:bg-emerald-400 text-white font-black px-4 py-2 rounded-xl text-sm sm:text-base btn-3d whitespace-nowrap">そうびする</button>`;
-                } else if (canAfford) {
-                    actionBtnHtml = `<button onclick="buyWeapon(${weapon.id})" class="bg-amber-500 hover:bg-amber-400 text-indigo-950 font-black px-3 py-2 rounded-xl text-sm sm:text-base btn-3d whitespace-nowrap">🪙 ${weapon.price} でかう</button>`;
+                    actionButtonHtml = `<button onclick="equipWeapon(${weapon.id})" class="bg-emerald-500 hover:bg-emerald-400 text-white font-black px-4 py-2 rounded-xl text-sm sm:text-base border-2 border-emerald-200 btn-3d">そうびする</button>`;
                 } else {
-                    actionBtnHtml = `<button disabled class="bg-slate-700 text-slate-400 font-black px-3 py-2 rounded-xl text-sm sm:text-base opacity-70 cursor-not-allowed whitespace-nowrap">🪙 ${weapon.price}</button>`;
+                    if (canAfford) {
+                        actionButtonHtml = `<button onclick="buyWeapon(${weapon.id})" class="bg-amber-400 hover:bg-amber-300 text-slate-950 font-black px-4 py-2 rounded-xl text-sm sm:text-base border-2 border-yellow-100 btn-3d flex items-center gap-1">
+                            <span>🪙 ${weapon.price}</span> <span>かう！</span>
+                        </button>`;
+                    } else {
+                        actionButtonHtml = `<button disabled class="bg-slate-700 text-slate-400 font-bold px-4 py-2 rounded-xl text-sm sm:text-base border border-slate-600 opacity-70 cursor-not-allowed">
+                            🪙 ${weapon.price}
+                        </button>`;
+                    }
                 }
+
+                const card = document.createElement('div');
+                card.className = `p-3.5 rounded-2xl border-2 flex items-center justify-between gap-3 ${
+                    isEquipped ? 'bg-sky-950/80 border-sky-400' : 'bg-slate-800/90 border-slate-600'
+                }`;
 
                 card.innerHTML = `
                     <div class="flex items-center gap-3">
-                        <div class="text-4xl sm:text-5xl bg-black/30 p-2 rounded-xl">${weapon.icon}</div>
+                        <div class="w-14 h-14 sm:w-16 sm:h-16 bg-slate-900 rounded-2xl flex items-center justify-center text-3xl sm:text-4xl border border-slate-700 shrink-0">
+                            ${weapon.icon}
+                        </div>
                         <div>
-                            <div class="flex items-center gap-2">
-                                <span class="font-black text-lg sm:text-xl text-white">${weapon.name}</span>
-                                <span class="bg-pink-600 text-white text-xs font-black px-2 py-0.5 rounded-full">こうげき ${weapon.atk}</span>
+                            <div class="flex items-center gap-2 flex-wrap">
+                                <span class="font-black text-base sm:text-lg text-white">${weapon.name}</span>
+                                <span class="bg-rose-600 text-white text-xs font-black px-2 py-0.5 rounded-md">こうげき力 ${weapon.atk}</span>
                             </div>
-                            <p class="text-xs sm:text-sm text-indigo-200 mt-1">${weapon.desc}</p>
+                            <p class="text-xs text-slate-300 mt-1">${weapon.desc}</p>
                         </div>
                     </div>
-                    <div>
-                        ${actionBtnHtml}
+                    <div class="shrink-0">
+                        ${actionButtonHtml}
                     </div>
                 `;
-                listEl.appendChild(card);
+                container.appendChild(card);
             });
         }
 
-        function buyWeapon(weaponId) {
-            const weapon = WEAPONS.find(w => w.id === weaponId);
-            if (!weapon || playerData.coins < weapon.price) return;
-
-            playerData.coins -= weapon.price;
-            playerData.ownedWeapons.push(weaponId);
-            playerData.equippedWeaponId = weaponId; // 買ったらすぐ装備
-            saveData();
-            playSound('buy');
-            updateHeaderUI();
-            renderShopList();
+        function buyWeapon(id) {
+            const weapon = WEAPONS.find(w => w.id === id);
+            if (!weapon) return;
+            if (playerData.coins >= weapon.price && !playerData.ownedWeapons.includes(id)) {
+                playerData.coins -= weapon.price;
+                playerData.ownedWeapons.push(id);
+                playerData.equippedWeaponId = id; // 買ったら自動で装備
+                playSound('coin');
+                saveGameData();
+                updateHeaderUI();
+                renderWeaponList();
+            }
         }
 
-        function equipWeapon(weaponId) {
-            if (!playerData.ownedWeapons.includes(weaponId)) return;
-            playerData.equippedWeaponId = weaponId;
-            saveData();
-            playSound('button');
-            updateHeaderUI();
-            renderShopList();
+        function equipWeapon(id) {
+            if (playerData.ownedWeapons.includes(id)) {
+                playerData.equippedWeaponId = id;
+                playSound('button');
+                saveGameData();
+                updateHeaderUI();
+                renderWeaponList();
+            }
         }
 
-        // ==================== ゲームプレイロジック ====================
+        // ==================== バトルゲームロジック ====================
+        let currentStageId = 1;
+        let isPlaying = false;
+        let timeLeft = 60;
+        let score = 0;
+        let earnedCoins = 0;
+        let kills = 0;
+        let activeGhosts = []; // 画面に出ているおばけオブジェクトの配列
+        let nextGhostUniqueId = 1;
+
+        let timerInterval = null;
+        let spawnInterval = null;
+        let abilityInterval = null;
+        let moveAnimFrame = null;
+
         function startGame(stageId) {
             playSound('button');
             currentStageId = stageId;
@@ -725,23 +896,23 @@
             earnedCoins = 0;
             kills = 0;
             activeGhosts = [];
+            nextGhostUniqueId = 1;
 
-            // 画面切り替え
+            // 画面切り替え（プレイ中はヘッダーのぶきやボタンを隠す）
             document.getElementById('screen-home').classList.add('hidden');
+            document.getElementById('screen-shop').classList.add('hidden');
             document.getElementById('modal-result').classList.add('hidden');
+            document.getElementById('header-shop-btn').classList.add('hidden');
             document.getElementById('screen-game').classList.remove('hidden');
 
-            // フィールド初期化
             const field = document.getElementById('battle-field');
             field.innerHTML = '';
-            field.classList.remove('pinch-effect');
-            document.getElementById('pinch-banner').classList.add('hidden');
-
             updateGameHUD();
 
-            // 最初に2体出現させておく
+            // 最初の3体をすぐに出現させる
             spawnGhost();
-            spawnGhost();
+            setTimeout(() => { if (isPlaying) spawnGhost(); }, 250);
+            setTimeout(() => { if (isPlaying) spawnGhost(); }, 500);
 
             // 1秒ごとのカウントダウンタイマー
             clearInterval(timerInterval);
@@ -749,26 +920,34 @@
                 if (!isPlaying) return;
                 timeLeft--;
                 updateGameHUD();
-
                 if (timeLeft <= 0) {
-                    endGame(true); // タイムアップ（クリア）
+                    endGame(true); // 1分間生き残ってクリア！
                 }
             }, 1000);
 
             // おばけ出現タイマー
             clearInterval(spawnInterval);
-            const stageConfig = STAGES[currentStageId];
+            const intervalMs = STAGES[stageId].spawnInterval;
             spawnInterval = setInterval(() => {
                 if (!isPlaying) return;
                 spawnGhost();
-            }, stageConfig.spawnInterval);
+            }, intervalMs);
 
-            // 特殊能力（瞬間移動・ガード切り替え）タイマー
+            // 特殊能力（瞬間移動・ガード切り替え・回復・巨大化）タイマー
             clearInterval(abilityInterval);
             abilityInterval = setInterval(() => {
                 if (!isPlaying) return;
                 updateGhostAbilities();
             }, 600);
+
+            // 高速移動キャラ（ちょこまかゴースト）用の滑らか移動ループ
+            cancelAnimationFrame(moveAnimFrame);
+            function moveLoop() {
+                if (!isPlaying) return;
+                updateMovingGhosts();
+                moveAnimFrame = requestAnimationFrame(moveLoop);
+            }
+            moveAnimFrame = requestAnimationFrame(moveLoop);
         }
 
         function quitGame() {
@@ -777,19 +956,9 @@
             clearInterval(timerInterval);
             clearInterval(spawnInterval);
             clearInterval(abilityInterval);
+            cancelAnimationFrame(moveAnimFrame);
             document.getElementById('screen-game').classList.add('hidden');
-            document.getElementById('screen-home').classList.remove('hidden');
-            updateHomeUI();
-        }
-
-        function retryGame() {
-            startGame(currentStageId);
-        }
-
-        function goHomeFromResult() {
-            playSound('button');
-            document.getElementById('modal-result').classList.add('hidden');
-            document.getElementById('screen-game').classList.add('hidden');
+            document.getElementById('header-shop-btn').classList.remove('hidden');
             document.getElementById('screen-home').classList.remove('hidden');
             updateHomeUI();
         }
@@ -797,19 +966,31 @@
         // 重み付き抽選でおばけの種類を決定
         function pickGhostType() {
             const weights = STAGES[currentStageId].weights;
-            const totalWeight = weights.reduce((a, b) => a + b, 0);
+            const hasWitch = activeGhosts.some(g => g.type.ability === 'witch');
+
+            // 魔女がすでに画面にいる場合は、魔女（id:8, index:7）の重みを0にして2体以上出ないようにする
+            const adjustedWeights = weights.map((w, idx) => {
+                if (GHOST_TYPES[idx].ability === 'witch' && hasWitch) {
+                    return 0;
+                }
+                return w;
+            });
+
+            const totalWeight = adjustedWeights.reduce((a, b) => a + b, 0);
+            if (totalWeight <= 0) return GHOST_TYPES[0];
+
             let random = Math.random() * totalWeight;
             for (let i = 0; i < GHOST_TYPES.length; i++) {
-                if (random < weights[i]) {
+                if (random < adjustedWeights[i]) {
                     return GHOST_TYPES[i];
                 }
-                random -= weights[i];
+                random -= adjustedWeights[i];
             }
             return GHOST_TYPES[0];
         }
 
-        // おばけを画面に出現させる
-        function spawnGhost() {
+        // おばけを画面に出現させる（forcedTypeや召喚主IDを指定可能）
+        function spawnGhost(forcedType = null, summonedByUid = null) {
             if (!isPlaying) return;
 
             // すでに10体いたらゲームオーバー（ピンチ演出の限界）
@@ -818,7 +999,7 @@
                 return;
             }
 
-            const type = pickGhostType();
+            const type = forcedType || pickGhostType();
             const uid = nextGhostUniqueId++;
             const field = document.getElementById('battle-field');
 
@@ -826,18 +1007,28 @@
             const leftPercent = 8 + Math.random() * 68; // 8% ~ 76%
             const topPercent = 8 + Math.random() * 68;  // 8% ~ 76%
 
+            // 動き回るゴースト用の速度ベクトル
+            const angle = Math.random() * Math.PI * 2;
+            const speed = 0.35;
+
             const ghostObj = {
                 uid: uid,
                 type: type,
                 hp: type.maxHp,
                 isGuarding: false,
                 actionTick: 0,
+                scale: 1.0,
+                summonedBy: summonedByUid, // 魔女に召喚された手下かどうか
+                left: leftPercent,
+                top: topPercent,
+                vx: Math.cos(angle) * speed,
+                vy: Math.sin(angle) * speed,
                 element: null
             };
 
             // DOM要素の作成
             const el = document.createElement('div');
-            el.className = `absolute flex flex-col items-center cursor-pointer select-none transition-all duration-150 ${type.sizeClass}`;
+            el.className = `absolute flex flex-col items-center cursor-pointer select-none ${type.ability === 'fast_move' ? '' : 'transition-all duration-150'} ${type.sizeClass}`;
             el.style.left = `${leftPercent}%`;
             el.style.top = `${topPercent}%`;
             // 出現時のアニメーション用
@@ -846,14 +1037,27 @@
             // 体力ゲージ（ハートまたはバー表示）
             const hpHtml = createHpHtml(type.maxHp, type.maxHp);
 
+            // 特殊バッジやバリア表示
+            let extraBadgeHtml = '';
+            if (summonedByUid) {
+                extraBadgeHtml = `<div class="minion-tag bg-purple-600 text-white text-[10px] font-black px-1.5 py-0.2 rounded-full border border-yellow-300 mb-0.5 shadow">まじょの手下</div>`;
+            } else if (type.ability === 'giant_taunt') {
+                extraBadgeHtml = `<div class="taunt-tag bg-red-600 text-yellow-200 text-[10px] sm:text-xs font-black px-2 py-0.5 rounded-full border-2 border-yellow-300 mb-0.5 animate-bounce shadow">🎯 さきにたおせ！</div>`;
+            }
+
             el.innerHTML = `
-                <div class="hp-container mb-1 bg-black/70 px-2 py-0.5 rounded-full border border-white/40 flex gap-0.5 shadow z-10">
+                ${extraBadgeHtml}
+                <div class="hp-container mb-1 bg-black/70 px-2 py-0.5 rounded-full border border-white/40 flex flex-wrap justify-center max-w-[130px] gap-0.5 shadow z-10">
                     ${hpHtml}
                 </div>
                 <div class="ghost-body relative w-full h-full ghost-float">
                     ${type.svg}
                     <div class="guard-overlay hidden absolute inset-0 rounded-full border-4 border-cyan-300 bg-cyan-400/30 flex items-center justify-center guard-shield pointer-events-none">
                         <span class="text-4xl sm:text-5xl drop-shadow">🛡️</span>
+                    </div>
+                    <div class="witch-barrier hidden absolute inset-0 rounded-full border-4 border-purple-400 bg-purple-600/35 flex flex-col items-center justify-center guard-shield pointer-events-none">
+                        <span class="text-3xl sm:text-4xl drop-shadow">🔮</span>
+                        <span class="bg-purple-900/90 text-yellow-300 text-[10px] font-black px-1.5 rounded border border-purple-300">手下をたおせ！</span>
                     </div>
                 </div>
             `;
@@ -870,29 +1074,87 @@
 
             // 出現アニメーション実行
             requestAnimationFrame(() => {
-                el.style.transform = 'scale(1)';
+                el.style.transform = `scale(${ghostObj.scale})`;
             });
+
+            // 魔女（ability: 'witch'）が出現した瞬間、一度だけ手下を最大3体召喚する（無限ループ防止のため手下はちびおばけ/ちょこまかゴースト固定）
+            if (type.ability === 'witch') {
+                playSound('summon');
+                const summonCount = Math.min(3, 9 - activeGhosts.length); // 10体即死にならないよう調整
+                for (let i = 0; i < summonCount; i++) {
+                    const minionType = i % 2 === 0 ? GHOST_TYPES[0] : GHOST_TYPES[10]; // ちびおばけ or ちょこまかゴースト
+                    spawnGhost(minionType, uid);
+                }
+                updateWitchBarriers();
+            }
 
             updateGameHUD();
         }
 
-        // 体力ハート表示のHTML生成
+        // 魔女の無敵バリア状態（手下が残っているか）を更新
+        function updateWitchBarriers() {
+            activeGhosts.forEach(ghost => {
+                if (ghost.type.ability === 'witch') {
+                    const hasMinions = activeGhosts.some(m => m.summonedBy === ghost.uid);
+                    ghost.isGuarding = hasMinions;
+                    const barrier = ghost.element.querySelector('.witch-barrier');
+                    if (barrier) {
+                        if (hasMinions) {
+                            barrier.classList.remove('hidden');
+                        } else {
+                            barrier.classList.add('hidden');
+                        }
+                    }
+                }
+            });
+        }
+
+        // 動き回るお化け（ちょこまかゴースト）の位置更新
+        function updateMovingGhosts() {
+            activeGhosts.forEach(ghost => {
+                if (ghost.type.ability !== 'fast_move') return;
+
+                ghost.left += ghost.vx;
+                ghost.top += ghost.vy;
+
+                // 画面端で跳ね返る
+                if (ghost.left <= 4) {
+                    ghost.left = 4;
+                    ghost.vx = Math.abs(ghost.vx);
+                } else if (ghost.left >= 78) {
+                    ghost.left = 78;
+                    ghost.vx = -Math.abs(ghost.vx);
+                }
+
+                if (ghost.top <= 6) {
+                    ghost.top = 6;
+                    ghost.vy = Math.abs(ghost.vy);
+                } else if (ghost.top >= 76) {
+                    ghost.top = 76;
+                    ghost.vy = -Math.abs(ghost.vy);
+                }
+
+                ghost.element.style.left = `${ghost.left}%`;
+                ghost.element.style.top = `${ghost.top}%`;
+            });
+        }
+
+        // ハートで体力を分かりやすく表示するHTML生成
         function createHpHtml(currentHp, maxHp) {
             let html = '';
             for (let i = 0; i < maxHp; i++) {
                 if (i < currentHp) {
-                    html += '<span class="text-xs sm:text-sm leading-none">❤️</span>';
+                    html += `<span class="text-xs sm:text-sm leading-none">❤️</span>`;
                 } else {
-                    html += '<span class="text-xs sm:text-sm leading-none opacity-30">🖤</span>';
+                    html += `<span class="text-xs sm:text-sm leading-none opacity-30">🖤</span>`;
                 }
             }
             return html;
         }
 
-        // おばけの特殊能力（瞬間移動・ガード）の定期更新
+        // 敵の特殊能力（瞬間移動・ガード・全体回復・巨大化）を定期更新
         function updateGhostAbilities() {
             activeGhosts.forEach(ghost => {
-                if (!ghost.type.ability) return;
                 ghost.actionTick++;
 
                 // 瞬間移動（かげにんじゃ）：約2.4秒（4tick）ごとにワープ
@@ -911,7 +1173,7 @@
                         el.style.left = `${newLeft}%`;
                         el.style.top = `${newTop}%`;
                         el.style.opacity = '1';
-                        el.style.transform = 'scale(1)';
+                        el.style.transform = `scale(${ghost.scale})`;
                     }, 150);
                 }
 
@@ -931,6 +1193,40 @@
                         }
                     }
                 }
+
+                // 回復（いやしおばけ）：5tick(3.0秒)ごとに仲間のHPを1回復させる
+                if (ghost.type.ability === 'healer' && ghost.actionTick % 5 === 0) {
+                    let healedAny = false;
+                    activeGhosts.forEach(target => {
+                        if (target.uid !== ghost.uid && target.hp < target.type.maxHp) {
+                            target.hp = Math.min(target.type.maxHp, target.hp + 1);
+                            const hpContainer = target.element.querySelector('.hp-container');
+                            if (hpContainer) {
+                                hpContainer.innerHTML = createHpHtml(target.hp, target.type.maxHp);
+                            }
+                            const body = target.element.querySelector('.ghost-body');
+                            if (body) {
+                                body.classList.remove('heal-effect');
+                                void body.offsetWidth;
+                                body.classList.add('heal-effect');
+                            }
+                            healedAny = true;
+                        }
+                    });
+                    if (healedAny) {
+                        playSound('heal');
+                        showHealPopup(ghost.element);
+                    }
+                }
+
+                // 巨大化（おおにゅうどう）：2tick(1.2秒)ごとに少しずつ大きくなる（最大1.65倍）
+                if (ghost.type.ability === 'giant_taunt' && ghost.actionTick % 2 === 0) {
+                    if (ghost.scale < 1.65) {
+                        ghost.scale = Math.min(1.65, ghost.scale + 0.08);
+                        ghost.element.style.transform = `scale(${ghost.scale})`;
+                        ghost.element.style.zIndex = '15';
+                    }
+                }
             });
         }
 
@@ -942,10 +1238,22 @@
 
             const ghost = activeGhosts[index];
 
-            // ガード中の場合は攻撃を弾く！
+            // 巨大化おばけ（おおにゅうどう）が画面にいる場合、それ以外のおばけには攻撃できない！
+            const giantExists = activeGhosts.some(g => g.type.ability === 'giant_taunt');
+            if (giantExists && ghost.type.ability !== 'giant_taunt') {
+                playSound('guard');
+                showBlockPopup(clientX, clientY, '🎯おおにゅうどうを先にたおせ！');
+                return;
+            }
+
+            // ガード中（よろいむしゃ）または手下が生きている魔女の場合は攻撃を弾く！
             if (ghost.isGuarding) {
                 playSound('guard');
-                showGuardPopup(clientX, clientY);
+                if (ghost.type.ability === 'witch') {
+                    showBlockPopup(clientX, clientY, '🔮手下を先にたおせ！');
+                } else {
+                    showGuardPopup(clientX, clientY);
+                }
                 const body = ghost.element.querySelector('.ghost-body');
                 if (body) {
                     body.classList.remove('ghost-hit');
@@ -973,11 +1281,16 @@
                 // 配列から削除
                 activeGhosts.splice(index, 1);
 
+                // 魔女の手下だった場合、魔女のバリア状態を更新
+                if (ghost.summonedBy) {
+                    updateWitchBarriers();
+                }
+
                 // 消滅エフェクト
                 const el = ghost.element;
                 el.style.pointerEvents = 'none';
                 el.style.transition = 'all 0.2s ease-out';
-                el.style.transform = 'scale(1.4) rotate(20deg)';
+                el.style.transform = `scale(${ghost.scale * 1.3}) rotate(20deg)`;
                 el.style.opacity = '0';
 
                 // コイン獲得ポップアップ
@@ -989,51 +1302,48 @@
 
                 updateGameHUD();
             } else {
-                // まだ生きている（ダメージリアクション）
+                // まだ生きている（ダメージアニメーションとHPバー更新）
                 playSound('hit');
-                const hpContainer = ghost.element.querySelector('.hp-container');
-                if (hpContainer) {
-                    hpContainer.innerHTML = createHpHtml(ghost.hp, ghost.type.maxHp);
-                }
                 const body = ghost.element.querySelector('.ghost-body');
-                if (body) {
-                    body.classList.remove('ghost-hit');
-                    void body.offsetWidth; // リフロー強制でアニメーション再起動
-                    body.classList.add('ghost-hit');
-                }
+                body.classList.remove('ghost-hit');
+                void body.offsetWidth; // リフロー強制で連続アニメーション再生
+                body.classList.add('ghost-hit');
+
+                const hpContainer = ghost.element.querySelector('.hp-container');
+                hpContainer.innerHTML = createHpHtml(ghost.hp, ghost.type.maxHp);
             }
         }
 
-        // ダメージ数値のポップアップ演出
-        function showDamagePopup(x, y, damage, weaponIcon) {
+        // ダメージのポップアップ演出
+        function showDamagePopup(x, y, damage, icon) {
             const field = document.getElementById('battle-field');
             const rect = field.getBoundingClientRect();
             const popup = document.createElement('div');
-            popup.className = 'damage-popup font-black text-2xl sm:text-3xl text-yellow-300 flex items-center gap-1';
+            popup.className = 'damage-popup font-black text-2xl sm:text-3xl text-yellow-300 flex items-center gap-0.5';
             popup.style.left = `${x - rect.left - 20}px`;
             popup.style.top = `${y - rect.top - 30}px`;
-            popup.innerHTML = `<span class="text-xl">${weaponIcon}</span><span>-${damage}</span>`;
+            popup.innerHTML = `<span class="text-lg">${icon}</span><span>-${damage}</span>`;
             field.appendChild(popup);
 
             setTimeout(() => {
                 if (popup.parentNode) popup.parentNode.removeChild(popup);
-            }, 600);
+            }, 650);
         }
 
         // コイン獲得のポップアップ演出
-        function showCoinPopup(x, y, coins) {
+        function showCoinPopup(x, y, coinAmount) {
             const field = document.getElementById('battle-field');
             const rect = field.getBoundingClientRect();
             const popup = document.createElement('div');
             popup.className = 'damage-popup font-black text-lg sm:text-xl text-amber-300';
-            popup.style.left = `${x - rect.left}px`;
-            popup.style.top = `${y - rect.top - 10}px`;
-            popup.textContent = `+${coins}🪙`;
+            popup.style.left = `${x - rect.left - 15}px`;
+            popup.style.top = `${y - rect.top - 20}px`;
+            popup.textContent = `+${coinAmount}🪙`;
             field.appendChild(popup);
 
             setTimeout(() => {
                 if (popup.parentNode) popup.parentNode.removeChild(popup);
-            }, 600);
+            }, 650);
         }
 
         // ガードされた時のポップアップ演出
@@ -1052,36 +1362,69 @@
             }, 600);
         }
 
+        // ターゲット制限・魔女バリア時の警告ポップアップ
+        function showBlockPopup(x, y, message) {
+            const field = document.getElementById('battle-field');
+            const rect = field.getBoundingClientRect();
+            const popup = document.createElement('div');
+            popup.className = 'damage-popup font-black text-sm sm:text-base bg-black/85 text-yellow-300 border-2 border-yellow-400 px-2.5 py-1 rounded-full whitespace-nowrap';
+            popup.style.left = `${Math.max(10, Math.min(rect.width - 180, x - rect.left - 80))}px`;
+            popup.style.top = `${y - rect.top - 35}px`;
+            popup.textContent = message;
+            field.appendChild(popup);
+
+            setTimeout(() => {
+                if (popup.parentNode) popup.parentNode.removeChild(popup);
+            }, 700);
+        }
+
+        // いやしおばけの全体回復ポップアップ
+        function showHealPopup(healerEl) {
+            if (!healerEl) return;
+            const field = document.getElementById('battle-field');
+            const popup = document.createElement('div');
+            popup.className = 'damage-popup font-black text-base sm:text-lg text-emerald-300 whitespace-nowrap';
+            popup.style.left = healerEl.style.left;
+            popup.style.top = `calc(${healerEl.style.top} - 20px)`;
+            popup.textContent = '💚なかまを かいふく！';
+            field.appendChild(popup);
+
+            setTimeout(() => {
+                if (popup.parentNode) popup.parentNode.removeChild(popup);
+            }, 700);
+        }
+
         // ゲーム中のUI（タイマー、スコア、ピンチ表示）を更新
         function updateGameHUD() {
-            document.getElementById('game-timer').textContent = timeLeft;
-            document.getElementById('game-score').textContent = score.toLocaleString();
-
-            // 敵の数ドット（10個）を更新
-            const dotsContainer = document.getElementById('ghost-count-dots');
-            dotsContainer.innerHTML = '';
-            const count = activeGhosts.length;
-
-            for (let i = 0; i < 10; i++) {
-                const dot = document.createElement('div');
-                if (i < count) {
-                    // 7体以上は赤くして危険を知らせる
-                    dot.className = `w-2.5 h-4 sm:w-3 sm:h-5 rounded-sm ${count >= 7 ? 'bg-red-500 animate-pulse' : 'bg-yellow-400'}`;
-                } else {
-                    dot.className = 'w-2.5 h-4 sm:w-3 sm:h-5 rounded-sm bg-white/20';
-                }
-                dotsContainer.appendChild(dot);
+            const timerEl = document.getElementById('game-timer');
+            timerEl.textContent = timeLeft;
+            if (timeLeft <= 10) {
+                timerEl.classList.add('text-red-400');
+            } else {
+                timerEl.classList.remove('text-red-400');
             }
 
-            // ピンチ演出（敵が7体以上になったら画面枠を赤く点滅＆警告バナー）
-            const field = document.getElementById('battle-field');
+            document.getElementById('game-score').textContent = score;
+
+            const count = activeGhosts.length;
+            const countEl = document.getElementById('game-ghost-count');
+            const countBox = document.getElementById('ghost-count-box');
             const pinchBanner = document.getElementById('pinch-banner');
+            const pinchBorder = document.getElementById('pinch-border');
+
+            countEl.textContent = count;
+
+            // 7体以上でおばけが溜まるとピンチ演出発動！
             if (count >= 7) {
-                field.classList.add('pinch-effect');
+                countEl.className = 'text-red-400 animate-ping';
+                countBox.classList.add('border-red-500', 'bg-red-950/60');
                 pinchBanner.classList.remove('hidden');
+                pinchBorder.classList.remove('hidden');
             } else {
-                field.classList.remove('pinch-effect');
+                countEl.className = count >= 5 ? 'text-amber-300' : 'text-emerald-400';
+                countBox.classList.remove('border-red-500', 'bg-red-950/60');
                 pinchBanner.classList.add('hidden');
+                pinchBorder.classList.add('hidden');
             }
         }
 
@@ -1091,53 +1434,73 @@
             clearInterval(timerInterval);
             clearInterval(spawnInterval);
             clearInterval(abilityInterval);
+            cancelAnimationFrame(moveAnimFrame);
+
+            // ピンチ枠を消す
+            document.getElementById('pinch-banner').classList.add('hidden');
+            document.getElementById('pinch-border').classList.add('hidden');
 
             // コインを加算してセーブ
             playerData.coins += earnedCoins;
 
-            // ハイスコア判定
+            // ハイスコア更新判定
             let isNewRecord = false;
             if (score > (playerData.highScores[currentStageId] || 0)) {
                 playerData.highScores[currentStageId] = score;
                 isNewRecord = true;
             }
-
-            saveData();
+            saveGameData();
             updateHeaderUI();
 
-            // 結果モーダルの表示設定
-            const titleEl = document.getElementById('result-title');
-            const subEl = document.getElementById('result-subtitle');
-            const badgeEl = document.getElementById('new-record-badge');
+            // リザルトモーダルの表示設定
+            const badge = document.getElementById('result-badge');
+            const title = document.getElementById('result-title');
 
             if (isTimeUp) {
-                playSound('kill');
-                titleEl.textContent = '🎉 ステージクリア！ 🎉';
-                titleEl.className = 'text-2xl sm:text-3xl font-black text-yellow-300 mb-2 drop-shadow';
-                subEl.textContent = '1ぷんかん おばけを たいじしたよ！';
+                playSound('clear');
+                badge.textContent = '🎉 1ぷんかん たえぬいた！';
+                badge.className = 'inline-block bg-yellow-400 text-slate-900 font-black px-4 py-1 rounded-full text-sm mb-2';
+                title.textContent = 'ステージクリア！';
             } else {
                 playSound('gameover');
-                titleEl.textContent = '😱 おばけが いっぱい！';
-                titleEl.className = 'text-2xl sm:text-3xl font-black text-rose-400 mb-2 drop-shadow';
-                subEl.textContent = '10たい あつまってしまった！ぶきを 強くしよう！';
+                badge.textContent = '👻 おばけが 10たい たまった！';
+                badge.className = 'inline-block bg-rose-500 text-white font-black px-4 py-1 rounded-full text-sm mb-2';
+                title.textContent = 'ゲームオーバー…';
             }
 
-            if (isNewRecord && score > 0) {
-                badgeEl.classList.remove('hidden');
-            } else {
-                badgeEl.classList.add('hidden');
-            }
-
-            document.getElementById('result-score').textContent = score.toLocaleString();
-            document.getElementById('result-coins').textContent = earnedCoins;
             document.getElementById('result-kills').textContent = kills;
+            document.getElementById('result-coins').textContent = earnedCoins;
+            document.getElementById('result-score').textContent = score;
+
+            const newRecordEl = document.getElementById('result-new-record');
+            if (isNewRecord && score > 0) {
+                newRecordEl.classList.remove('hidden');
+            } else {
+                newRecordEl.classList.add('hidden');
+            }
 
             document.getElementById('modal-result').classList.remove('hidden');
         }
 
-        // 起動時にセーブデータをロード
+        function retryGame() {
+            document.getElementById('modal-result').classList.add('hidden');
+            startGame(currentStageId);
+        }
+
+        function backToHomeFromResult() {
+            playSound('button');
+            document.getElementById('modal-result').classList.add('hidden');
+            document.getElementById('screen-game').classList.add('hidden');
+            document.getElementById('header-shop-btn').classList.remove('hidden');
+            document.getElementById('screen-home').classList.remove('hidden');
+            updateHomeUI();
+        }
+
+        // ==================== 初期化処理 ====================
         window.onload = function() {
-            loadData();
+            loadSaveData();
+            updateHeaderUI();
+            updateHomeUI();
         };
     </script>
 </body>
