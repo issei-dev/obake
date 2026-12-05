@@ -89,6 +89,16 @@
             animation: healGlow 0.6s ease-out;
         }
 
+        /* 巨大化おおにゅうどうのターゲット集中オーラ */
+        @keyframes tauntAura {
+            0%, 100% { filter: drop-shadow(0 0 8px rgba(239, 68, 68, 0.8)); }
+            50% { filter: drop-shadow(0 0 22px rgba(250, 204, 21, 1)); }
+        }
+
+        .taunt-glow {
+            animation: tauntAura 0.7s infinite;
+        }
+
         /* ボタンの立体感と押し心地 */
         .btn-3d {
             transition: transform 0.1s, box-shadow 0.1s;
@@ -141,7 +151,7 @@
         <!-- タイトルロゴ -->
         <div class="text-center shrink-0 mb-1">
             <div class="inline-block bg-purple-600 text-yellow-300 text-xs sm:text-sm font-black px-3 py-0.5 rounded-full border-2 border-yellow-300 mb-1 shadow">
-                v1.3.0 1ぷんかん タップバトル！
+                v1.3.1 1ぷんかん タップバトル！
             </div>
             <h1 class="text-3xl sm:text-5xl font-black text-transparent bg-clip-text bg-gradient-to-b from-yellow-200 via-yellow-400 to-orange-500 drop-shadow-[0_4px_4px_rgba(0,0,0,0.8)] tracking-wider">
                 おばけバスターズ！
@@ -613,11 +623,11 @@
 
         // 武器ショップデータ
         const WEAPONS = [
+        // 武器ショップデータ（タップの楽しさを残すため攻撃力は最大3まで）
+        const WEAPONS = [
             { id: 0, name: '木のぼう', atk: 1, price: 0, icon: '🥢', desc: 'さいしょに もっている ふつうの ぼう' },
-            { id: 1, name: 'ピコピコハンマー', atk: 2, price: 60, icon: '🔨', desc: '1タップで 2ダメージ！ よわい敵は 一撃だ！' },
-            { id: 2, name: 'はがねのつるぎ', atk: 3, price: 180, icon: '🗡️', desc: '1タップで 3ダメージ！ きれあじ ばつぐん！' },
-            { id: 3, name: 'いなずまのステッキ', atk: 4, price: 400, icon: '⚡', desc: '1タップで 4ダメージ！ かみなりの ちから！' },
-            { id: 4, name: 'でんせつの聖剣', atk: 5, price: 800, icon: '👑', desc: '1タップで 5ダメージ！ 大王も 一撃で 撃破！' }
+            { id: 1, name: 'ピコピコハンマー', atk: 2, price: 80, icon: '🔨', desc: '1タップで 2ダメージ！ よわい敵は 一撃だ！' },
+            { id: 2, name: 'はがねのつるぎ', atk: 3, price: 250, icon: '🗡️', desc: '1タップで 3ダメージ！ さいきょうの ぶき！' }
         ];
 
         // ステージ別の出現設定
@@ -681,6 +691,19 @@
                             ...(parsed.highScores || {})
                         }
                     };
+
+                    // 廃止された攻撃力4以上の武器（id >= 3）を除外・無効化
+                    const validIds = WEAPONS.map(w => w.id);
+                    playerData.ownedWeapons = (playerData.ownedWeapons || [0]).filter(id => validIds.includes(id));
+                    if (!playerData.ownedWeapons.includes(0)) {
+                        playerData.ownedWeapons.unshift(0);
+                    }
+
+                    // 廃止された武器を装備していた場合は最初の武器（id: 0）に戻す
+                    if (!validIds.includes(playerData.equippedWeaponId)) {
+                        playerData.equippedWeaponId = 0;
+                        saveGameData();
+                    }
                 }
             } catch (e) {
                 console.warn('セーブデータの読み込みに失敗しました:', e);
@@ -1011,13 +1034,16 @@
             const angle = Math.random() * Math.PI * 2;
             const speed = 0.35;
 
+            // おおにゅうどうは出現時から少し大きめ（1.15倍）にして目立たせる
+            const initialScale = type.ability === 'giant_taunt' ? 1.15 : 1.0;
+
             const ghostObj = {
                 uid: uid,
                 type: type,
                 hp: type.maxHp,
                 isGuarding: false,
                 actionTick: 0,
-                scale: 1.0,
+                scale: initialScale,
                 summonedBy: summonedByUid, // 魔女に召喚された手下かどうか
                 left: leftPercent,
                 top: topPercent,
@@ -1031,6 +1057,9 @@
             el.className = `absolute flex flex-col items-center cursor-pointer select-none ${type.ability === 'fast_move' ? '' : 'transition-all duration-150'} ${type.sizeClass}`;
             el.style.left = `${leftPercent}%`;
             el.style.top = `${topPercent}%`;
+            if (type.ability === 'giant_taunt') {
+                el.style.zIndex = '15';
+            }
             // 出現時のアニメーション用
             el.style.transform = 'scale(0)';
 
@@ -1050,7 +1079,7 @@
                 <div class="hp-container mb-1 bg-black/70 px-2 py-0.5 rounded-full border border-white/40 flex flex-wrap justify-center max-w-[130px] gap-0.5 shadow z-10">
                     ${hpHtml}
                 </div>
-                <div class="ghost-body relative w-full h-full ghost-float">
+                <div class="ghost-body relative w-full h-full ghost-float ${type.ability === 'giant_taunt' ? 'taunt-glow' : ''}">
                     ${type.svg}
                     <div class="guard-overlay hidden absolute inset-0 rounded-full border-4 border-cyan-300 bg-cyan-400/30 flex items-center justify-center guard-shield pointer-events-none">
                         <span class="text-4xl sm:text-5xl drop-shadow">🛡️</span>
@@ -1219,10 +1248,10 @@
                     }
                 }
 
-                // 巨大化（おおにゅうどう）：2tick(1.2秒)ごとに少しずつ大きくなる（最大1.65倍）
-                if (ghost.type.ability === 'giant_taunt' && ghost.actionTick % 2 === 0) {
-                    if (ghost.scale < 1.65) {
-                        ghost.scale = Math.min(1.65, ghost.scale + 0.08);
+                // 巨大化（おおにゅうどう）：1tick(0.6秒)ごとに素早く大きくなる（最大1.85倍）
+                if (ghost.type.ability === 'giant_taunt') {
+                    if (ghost.scale < 1.85) {
+                        ghost.scale = Math.min(1.85, ghost.scale + 0.11);
                         ghost.element.style.transform = `scale(${ghost.scale})`;
                         ghost.element.style.zIndex = '15';
                     }
