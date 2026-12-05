@@ -1,0 +1,955 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>おばけバスターズ！</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: 可愛くて読みやすい丸ゴシック -->
+    <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@700;900&display=swap" rel="stylesheet">
+    <!-- Tone.js (効果音用) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <style>
+        body {
+            font-family: 'M PLUS Rounded 1c', sans-serif;
+            touch-action: manipulation; /* ダブルタップズーム防止 */
+            user-select: none; /* テキスト選択防止 */
+            -webkit-user-select: none;
+            overflow: hidden;
+            background-color: #1a103c;
+        }
+
+        /* ゲーム画面の背景アニメーション */
+        .bg-night-sky {
+            background: radial-gradient(circle at 50% 20%, #3b2678 0%, #1a103c 70%, #0d0722 100%);
+        }
+
+        /* おばけのふわふわアニメーション */
+        @keyframes float {
+            0%, 100% { transform: translateY(0px) rotate(0deg); }
+            50% { transform: translateY(-10px) rotate(3deg); }
+        }
+
+        .ghost-float {
+            animation: float 2.5s ease-in-out infinite;
+        }
+
+        /* ダメージを受けた時の揺れ */
+        @keyframes shake {
+            0%, 100% { transform: translate(0, 0) scale(1); }
+            25% { transform: translate(-8px, 4px) scale(0.92); }
+            50% { transform: translate(8px, -4px) scale(0.95); }
+            75% { transform: translate(-4px, -4px) scale(0.92); }
+        }
+
+        .ghost-hit {
+            animation: shake 0.2s ease-in-out;
+        }
+
+        /* ダメージ数値のポップアップ */
+        @keyframes floatUpFade {
+            0% { opacity: 1; transform: translateY(0) scale(0.8); }
+            50% { opacity: 1; transform: translateY(-30px) scale(1.2); }
+            100% { opacity: 0; transform: translateY(-60px) scale(1); }
+        }
+
+        .damage-popup {
+            position: absolute;
+            pointer-events: none;
+            animation: floatUpFade 0.6s ease-out forwards;
+            z-index: 50;
+            text-shadow: 2px 2px 0 #000, -2px -2px 0 #000, 2px -2px 0 #000, -2px 2px 0 #000;
+        }
+
+        /* ピンチ時の画面枠点滅 */
+        @keyframes pinchPulse {
+            0%, 100% { box-shadow: inset 0 0 0px rgba(239, 68, 68, 0); }
+            50% { box-shadow: inset 0 0 40px rgba(239, 68, 68, 0.85); }
+        }
+
+        .pinch-effect {
+            animation: pinchPulse 0.8s infinite;
+        }
+
+        /* ボタンの立体感と押し心地 */
+        .btn-3d {
+            transition: all 0.1s;
+            box-shadow: 0 6px 0 rgba(0,0,0,0.4);
+        }
+        .btn-3d:active {
+            transform: translateY(4px);
+            box-shadow: 0 2px 0 rgba(0,0,0,0.4);
+        }
+    </style>
+</head>
+<body class="bg-night-sky text-white h-screen w-screen flex flex-col justify-between">
+
+    <!-- ==================== ヘッダー（常に表示） ==================== -->
+    <header class="w-full bg-indigo-950/90 border-b-4 border-indigo-700 p-2 sm:p-3 flex justify-between items-center z-30 shadow-lg">
+        <!-- コイン表示 -->
+        <div class="flex items-center bg-yellow-950/80 border-2 border-yellow-400 rounded-full px-3 py-1">
+            <span class="text-xl sm:text-2xl mr-1">🪙</span>
+            <span id="coin-display" class="text-lg sm:text-2xl font-black text-yellow-300">0</span>
+        </div>
+
+        <!-- 現在の装備武器 -->
+        <div class="flex items-center bg-purple-950/80 border-2 border-purple-400 rounded-full px-3 py-1">
+            <span id="current-weapon-icon" class="text-xl sm:text-2xl mr-1">🗞️</span>
+            <div class="text-xs sm:text-sm leading-tight">
+                <div id="current-weapon-name" class="font-bold text-purple-200">しんぶんし</div>
+                <div class="text-pink-400 font-black">こうげき: <span id="current-weapon-atk">1</span></div>
+            </div>
+        </div>
+
+        <!-- 音オンオフボタン -->
+        <button id="sound-toggle" class="bg-indigo-800 hover:bg-indigo-700 border-2 border-indigo-400 rounded-full p-2 text-xl sm:text-2xl btn-3d" title="おとのオン・オフ">
+            🔊
+        </button>
+    </header>
+
+    <!-- ==================== 1. タイトル＆ステージ選択画面 ==================== -->
+    <main id="screen-home" class="flex-1 flex flex-col items-center justify-between p-4 overflow-y-auto z-20">
+        <!-- タイトルロゴ -->
+        <div class="text-center mt-2">
+            <div class="inline-block bg-purple-600 text-yellow-300 text-xs sm:text-sm font-black px-3 py-1 rounded-full border-2 border-yellow-300 mb-1 shadow">
+                1ぷんかん タップバトル！
+            </div>
+            <h1 class="text-4xl sm:text-6xl font-black text-transparent bg-clip-text bg-gradient-to-b from-yellow-200 via-yellow-400 to-orange-500 drop-shadow-[0_4px_4px_rgba(0,0,0,0.8)] tracking-wider">
+                おばけバスターズ！
+            </h1>
+        </div>
+
+        <!-- ステージ選択カード -->
+        <div class="w-full max-w-md space-y-3 my-2">
+            <h2 class="text-center text-lg sm:text-xl font-black text-indigo-200">▼ ステージを えらぼう！ ▼</h2>
+            
+            <!-- ステージ1 -->
+            <button onclick="startGame(1)" class="w-full bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 border-4 border-emerald-200 rounded-2xl p-3 sm:p-4 flex items-center justify-between btn-3d text-left">
+                <div>
+                    <div class="flex items-center gap-2">
+                        <span class="bg-white text-emerald-700 font-black px-2 py-0.5 rounded-lg text-sm">ステージ 1</span>
+                        <span class="text-yellow-200 font-bold text-sm">★☆☆ かんたん</span>
+                    </div>
+                    <div class="text-xl sm:text-2xl font-black mt-1">夜のこうえん</div>
+                    <div class="text-xs sm:text-sm text-emerald-100">よわい おばけが たくさん！</div>
+                </div>
+                <div class="text-right">
+                    <div class="text-xs text-emerald-100">ハイスコア</div>
+                    <div id="highscore-1" class="text-lg sm:text-xl font-black text-yellow-300">0</div>
+                </div>
+            </button>
+
+            <!-- ステージ2 -->
+            <button onclick="startGame(2)" class="w-full bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-400 hover:to-orange-500 border-4 border-amber-200 rounded-2xl p-3 sm:p-4 flex items-center justify-between btn-3d text-left">
+                <div>
+                    <div class="flex items-center gap-2">
+                        <span class="bg-white text-orange-700 font-black px-2 py-0.5 rounded-lg text-sm">ステージ 2</span>
+                        <span class="text-yellow-200 font-bold text-sm">★★☆ ふつう</span>
+                    </div>
+                    <div class="text-xl sm:text-2xl font-black mt-1">ふしぎな学校</div>
+                    <div class="text-xs sm:text-sm text-amber-100">ちょっと つよい ようかいも でるぞ！</div>
+                </div>
+                <div class="text-right">
+                    <div class="text-xs text-amber-100">ハイスコア</div>
+                    <div id="highscore-2" class="text-lg sm:text-xl font-black text-yellow-300">0</div>
+                </div>
+            </button>
+
+            <!-- ステージ3 -->
+            <button onclick="startGame(3)" class="w-full bg-gradient-to-r from-rose-600 to-purple-700 hover:from-rose-500 hover:to-purple-600 border-4 border-rose-300 rounded-2xl p-3 sm:p-4 flex items-center justify-between btn-3d text-left">
+                <div>
+                    <div class="flex items-center gap-2">
+                        <span class="bg-white text-rose-700 font-black px-2 py-0.5 rounded-lg text-sm">ステージ 3</span>
+                        <span class="text-yellow-300 font-bold text-sm">★★★ むずかしい</span>
+                    </div>
+                    <div class="text-xl sm:text-2xl font-black mt-1">おばけやしき</div>
+                    <div class="text-xs sm:text-sm text-rose-100">大ボス級が ぞくぞく！ぶきを きたえよう！</div>
+                </div>
+                <div class="text-right">
+                    <div class="text-xs text-rose-100">ハイスコア</div>
+                    <div id="highscore-3" class="text-lg sm:text-xl font-black text-yellow-300">0</div>
+                </div>
+            </button>
+        </div>
+
+        <!-- ぶきや（ショップ）へ行くボタン -->
+        <div class="w-full max-w-md mb-2">
+            <button onclick="openShop()" class="w-full bg-gradient-to-r from-yellow-400 via-amber-400 to-yellow-500 text-indigo-950 border-4 border-white rounded-2xl py-3 sm:py-4 font-black text-xl sm:text-2xl flex items-center justify-center gap-2 btn-3d shadow-xl">
+                <span>⚔️</span>
+                <span>ぶきや（パワーアップ）</span>
+                <span id="shop-badge" class="hidden bg-red-600 text-white text-xs px-2 py-1 rounded-full animate-bounce">かえるよ！</span>
+            </button>
+        </div>
+    </main>
+
+    <!-- ==================== 2. ぶきや（ショップ）画面 ==================== -->
+    <section id="screen-shop" class="hidden flex-1 flex flex-col p-4 overflow-hidden z-20">
+        <div class="flex justify-between items-center mb-3">
+            <h2 class="text-2xl sm:text-3xl font-black text-yellow-300 drop-shadow">⚔️ ぶきやさん</h2>
+            <button onclick="closeShop()" class="bg-slate-600 hover:bg-slate-500 border-2 border-white rounded-xl px-4 py-2 font-black text-base sm:text-lg btn-3d">
+                もどる ↩️
+            </button>
+        </div>
+        <p class="text-sm sm:text-base text-indigo-200 mb-3 font-bold">コインで つよい ぶきを かって そうびしよう！</p>
+
+        <!-- 武器リスト（スクロール可能） -->
+        <div id="weapon-list" class="flex-1 overflow-y-auto space-y-3 pr-1 pb-4">
+            <!-- JSで動的に生成されます -->
+        </div>
+    </section>
+
+    <!-- ==================== 3. ゲームプレイ画面 ==================== -->
+    <section id="screen-game" class="hidden flex-1 flex flex-col relative overflow-hidden z-10">
+        <!-- ゲーム情報バー -->
+        <div class="bg-black/40 p-2 sm:p-3 flex justify-between items-center border-b-2 border-white/20 z-20">
+            <!-- 残り時間 -->
+            <div class="flex items-center gap-1 bg-indigo-900/90 border-2 border-cyan-400 rounded-xl px-3 py-1">
+                <span class="text-lg sm:text-xl">⏱️</span>
+                <span id="game-timer" class="text-2xl sm:text-3xl font-black text-cyan-300">60</span>
+                <span class="text-xs sm:text-sm font-bold">びょう</span>
+            </div>
+
+            <!-- ピンチメーター（敵の数） -->
+            <div class="flex flex-col items-center">
+                <div class="text-xs font-bold text-rose-200 mb-0.5">おばけのかず (10たいでゲームオーバー！)</div>
+                <div id="ghost-count-dots" class="flex gap-1">
+                    <!-- 10個のドットをJSで生成 -->
+                </div>
+            </div>
+
+            <!-- スコア -->
+            <div class="text-right bg-indigo-900/90 border-2 border-pink-400 rounded-xl px-3 py-1">
+                <div class="text-[10px] sm:text-xs font-bold text-pink-200">スコア</div>
+                <div id="game-score" class="text-lg sm:text-2xl font-black text-white">0</div>
+            </div>
+        </div>
+
+        <!-- ピンチ警告メッセージ -->
+        <div id="pinch-banner" class="hidden bg-red-600/90 text-white text-center font-black py-1 text-sm sm:text-base animate-pulse z-20">
+            ⚠️ ピンチ！おばけが いっぱいだ！タップして たおせ！ ⚠️
+        </div>
+
+        <!-- おばけが出現するバトルフィールド -->
+        <div id="battle-field" class="flex-1 relative w-full h-full overflow-hidden">
+            <!-- ここにおばけが追加される -->
+        </div>
+
+        <!-- ギブアップボタン（左下） -->
+        <button onclick="quitGame()" class="absolute bottom-3 left-3 bg-slate-800/80 hover:bg-slate-700 border-2 border-slate-400 text-xs sm:text-sm font-bold px-3 py-1.5 rounded-xl z-20">
+            やめる
+        </button>
+    </section>
+
+    <!-- ==================== 4. 結果（リザルト）モーダル ==================== -->
+    <div id="modal-result" class="hidden fixed inset-0 bg-black/80 flex items-center justify-center p-4 z-50">
+        <div class="bg-gradient-to-b from-indigo-800 to-purple-950 border-4 border-yellow-400 rounded-3xl p-6 max-w-sm w-full text-center shadow-2xl transform transition-all">
+            <div id="result-title" class="text-3xl sm:text-4xl font-black text-yellow-300 mb-2 drop-shadow">
+                タイムアップ！
+            </div>
+            <div id="result-subtitle" class="text-sm sm:text-base font-bold text-indigo-200 mb-4">
+                1ぷんかん よくがんばったね！
+            </div>
+
+            <!-- NEW RECORD バッジ -->
+            <div id="new-record-badge" class="hidden inline-block bg-gradient-to-r from-pink-500 to-yellow-500 text-white font-black px-4 py-1 rounded-full text-sm mb-3 animate-bounce shadow">
+                🎉 ハイスコア こうしん！ 🎉
+            </div>
+
+            <div class="bg-black/40 rounded-2xl p-4 mb-5 space-y-3 border-2 border-indigo-500/50">
+                <div class="flex justify-between items-center">
+                    <span class="text-indigo-200 font-bold">こんかいの スコア</span>
+                    <span id="result-score" class="text-2xl sm:text-3xl font-black text-white">0</span>
+                </div>
+                <div class="flex justify-between items-center border-t border-white/10 pt-2">
+                    <span class="text-yellow-200 font-bold">ゲットした コイン</span>
+                    <span class="text-xl sm:text-2xl font-black text-yellow-300">+<span id="result-coins">0</span> 🪙</span>
+                </div>
+                <div class="flex justify-between items-center border-t border-white/10 pt-2">
+                    <span class="text-emerald-200 font-bold">たおした かず</span>
+                    <span class="text-lg sm:text-xl font-black text-emerald-300"><span id="result-kills">0</span> たい</span>
+                </div>
+            </div>
+
+            <div class="space-y-3">
+                <button onclick="retryGame()" class="w-full bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 border-2 border-white rounded-xl py-3 font-black text-lg sm:text-xl btn-3d">
+                    もういちど あそぶ 🔄
+                </button>
+                <button onclick="goHomeFromResult()" class="w-full bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 border-2 border-white rounded-xl py-3 font-black text-lg sm:text-xl btn-3d">
+                    ステージ選択・ぶきやへ 🏠
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ==================== ゲームデータ定義 ====================
+        
+        // 5種類のおばけ・妖怪データ（体力1〜5、見た目SVG、もらえるコインとスコア）
+        const GHOST_TYPES = [
+            {
+                id: 1,
+                name: 'ちびおばけ',
+                maxHp: 1,
+                coin: 2,
+                score: 100,
+                sizeClass: 'w-24 h-24 sm:w-28 sm:h-28', // 小学生向けに大きく！
+                color: '#e2e8f0',
+                svg: `<svg viewBox="0 0 100 100" class="w-full h-full drop-shadow-lg">
+                        <path d="M20,85 Q15,40 50,15 Q85,40 80,85 Q70,75 60,85 Q50,75 40,85 Q30,75 20,85 Z" fill="#f8fafc" stroke="#475569" stroke-width="4"/>
+                        <circle cx="38" cy="45" r="6" fill="#1e293b"/>
+                        <circle cx="62" cy="45" r="6" fill="#1e293b"/>
+                        <ellipse cx="50" cy="60" rx="8" ry="10" fill="#ef4444"/>
+                        <path d="M15,50 Q5,40 18,35" fill="none" stroke="#f8fafc" stroke-width="6" stroke-linecap="round"/>
+                        <path d="M85,50 Q95,40 82,35" fill="none" stroke="#f8fafc" stroke-width="6" stroke-linecap="round"/>
+                      </svg>`
+            },
+            {
+                id: 2,
+                name: 'ちょうちんおばけ',
+                maxHp: 2,
+                coin: 5,
+                score: 250,
+                sizeClass: 'w-28 h-28 sm:w-32 sm:h-32',
+                color: '#fb923c',
+                svg: `<svg viewBox="0 0 100 100" class="w-full h-full drop-shadow-lg">
+                        <rect x="35" y="8" width="30" height="8" rx="4" fill="#334155"/>
+                        <rect x="35" y="84" width="30" height="8" rx="4" fill="#334155"/>
+                        <ellipse cx="50" cy="50" rx="34" ry="36" fill="#fb923c" stroke="#9a3412" stroke-width="4"/>
+                        <path d="M25,30 Q50,20 75,30 M20,70 Q50,80 80,70" fill="none" stroke="#c2410c" stroke-width="3"/>
+                        <circle cx="50" cy="40" r="12" fill="#fff" stroke="#1e293b" stroke-width="3"/>
+                        <circle cx="50" cy="40" r="5" fill="#1e293b"/>
+                        <path d="M28,58 Q50,72 72,58 Z" fill="#7f1d1d"/>
+                        <path d="M42,63 Q50,88 58,63 Z" fill="#f43f5e"/>
+                      </svg>`
+            },
+            {
+                id: 3,
+                name: 'ひとつめこぞう',
+                maxHp: 3,
+                coin: 10,
+                score: 450,
+                sizeClass: 'w-28 h-28 sm:w-32 sm:h-32',
+                color: '#38bdf8',
+                svg: `<svg viewBox="0 0 100 100" class="w-full h-full drop-shadow-lg">
+                        <path d="M25,90 L30,55 L70,55 L75,90 Z" fill="#0284c7" stroke="#0c4a6e" stroke-width="4"/>
+                        <circle cx="50" cy="42" r="28" fill="#fde047" stroke="#854d0e" stroke-width="4"/>
+                        <path d="M22,35 Q50,5 78,35 Z" fill="#1e293b"/>
+                        <circle cx="50" cy="42" r="13" fill="#fff" stroke="#1e293b" stroke-width="3"/>
+                        <circle cx="50" cy="42" r="6" fill="#dc2626"/>
+                        <path d="M40,60 Q50,53 60,60" fill="none" stroke="#854d0e" stroke-width="4" stroke-linecap="round"/>
+                      </svg>`
+            },
+            {
+                id: 4,
+                name: 'からかさおばけ',
+                maxHp: 4,
+                coin: 18,
+                score: 700,
+                sizeClass: 'w-32 h-32 sm:w-36 sm:h-36',
+                color: '#a855f7',
+                svg: `<svg viewBox="0 0 100 100" class="w-full h-full drop-shadow-lg">
+                        <rect x="46" y="55" width="8" height="35" rx="3" fill="#d97706" stroke="#78350f" stroke-width="3"/>
+                        <path d="M38,90 L62,90 L58,82 L42,82 Z" fill="#fef08a" stroke="#78350f" stroke-width="3"/>
+                        <path d="M12,55 Q50,5 88,55 Q70,48 50,55 Q30,48 12,55 Z" fill="#9333ea" stroke="#4c1d95" stroke-width="4"/>
+                        <polygon points="50,5 45,15 55,15" fill="#facc15"/>
+                        <circle cx="50" cy="35" r="11" fill="#fff" stroke="#1e293b" stroke-width="3"/>
+                        <circle cx="50" cy="35" r="5" fill="#1e293b"/>
+                        <path d="M35,48 Q50,62 65,48" fill="none" stroke="#f43f5e" stroke-width="6" stroke-linecap="round"/>
+                      </svg>`
+            },
+            {
+                id: 5,
+                name: 'あかおに大王',
+                maxHp: 5,
+                coin: 30,
+                score: 1200,
+                sizeClass: 'w-36 h-36 sm:w-40 sm:h-40',
+                color: '#ef4444',
+                svg: `<svg viewBox="0 0 100 100" class="w-full h-full drop-shadow-xl">
+                        <polygon points="30,25 22,5 40,20" fill="#facc15" stroke="#854d0e" stroke-width="3"/>
+                        <polygon points="70,25 78,5 60,20" fill="#facc15" stroke="#854d0e" stroke-width="3"/>
+                        <rect x="20" y="20" width="60" height="68" rx="22" fill="#ef4444" stroke="#7f1d1d" stroke-width="4"/>
+                        <path d="M22,28 Q35,12 50,24 Q65,12 78,28" fill="#1e293b"/>
+                        <path d="M28,42 L45,48" stroke="#1e293b" stroke-width="5" stroke-linecap="round"/>
+                        <path d="M72,42 L55,48" stroke="#1e293b" stroke-width="5" stroke-linecap="round"/>
+                        <circle cx="37" cy="52" r="6" fill="#fef08a"/>
+                        <circle cx="63" cy="52" r="6" fill="#fef08a"/>
+                        <path d="M32,72 Q50,62 68,72" fill="none" stroke="#1e293b" stroke-width="5" stroke-linecap="round"/>
+                        <polygon points="36,70 40,60 44,69" fill="#fff"/>
+                        <polygon points="64,70 60,60 56,69" fill="#fff"/>
+                      </svg>`
+            }
+        ];
+
+        // 武器リスト（コインで購入して装備すると1タップの攻撃力アップ！）
+        const WEAPONS = [
+            { id: 0, name: 'しんぶんし', atk: 1, price: 0, icon: '🗞️', desc: 'まるめた しんぶんし。まずは ここから！' },
+            { id: 1, name: 'ピコピコハンマー', atk: 2, price: 30, icon: '🔨', desc: 'たたいて 2ダメージ！ちびおばけは 一撃！' },
+            { id: 2, name: '木のけん', atk: 3, price: 100, icon: '🗡️', desc: 'ゆうしゃの けん！こうげきりょく 3！' },
+            { id: 3, name: 'まほうのつえ', atk: 4, price: 250, icon: '🪄', desc: 'キラキラパワーで 4ダメージ！' },
+            { id: 4, name: 'でんせつの聖剣', atk: 5, price: 500, icon: '⚔️', desc: 'さいきょうの ぶき！あかおに大王も 一撃だ！' }
+        ];
+
+        // ステージ設定（出現間隔と、どの種類のおばけが出やすいかの重み付け）
+        const STAGES = {
+            1: {
+                name: '夜のこうえん',
+                spawnInterval: 1100, // 1.1秒ごとに1体出現
+                weights: [50, 30, 15, 5, 0] // 体力1〜2が中心
+            },
+            2: {
+                name: 'ふしぎな学校',
+                spawnInterval: 950,
+                weights: [20, 30, 30, 15, 5] // 体力2〜4が中心
+            },
+            3: {
+                name: 'おばけやしき',
+                spawnInterval: 800, // 0.8秒ごとに出現！ピンチになりやすい
+                weights: [5, 15, 25, 30, 25] // 体力3〜5の強い敵がメイン
+            }
+        };
+
+        // ==================== セーブデータと状態管理 ====================
+        let playerData = {
+            coins: 0,
+            ownedWeapons: [0], // 持っている武器IDの配列
+            equippedWeaponId: 0,
+            highScores: { 1: 0, 2: 0, 3: 0 }
+        };
+
+        // ゲームプレイ中の変数
+        let currentStageId = 1;
+        let isPlaying = false;
+        let timeLeft = 60;
+        let score = 0;
+        let earnedCoins = 0;
+        let kills = 0;
+        let activeGhosts = []; // 画面上にいるおばけオブジェクト配列
+        let nextGhostUniqueId = 1;
+
+        let timerInterval = null;
+        let spawnInterval = null;
+        let soundEnabled = true;
+
+        // ローカルストレージからセーブデータを読み込み
+        function loadData() {
+            try {
+                const saved = localStorage.getItem('obakeBustersSave_v1');
+                if (saved) {
+                    const parsed = JSON.parse(saved);
+                    playerData = { ...playerData, ...parsed };
+                }
+            } catch (e) {
+                console.warn('セーブデータの読み込みに失敗しました', e);
+            }
+            updateHeaderUI();
+            updateHomeUI();
+        }
+
+        // セーブデータを保存
+        function saveData() {
+            try {
+                localStorage.setItem('obakeBustersSave_v1', JSON.stringify(playerData));
+            } catch (e) {
+                console.warn('セーブデータの保存に失敗しました', e);
+            }
+        }
+
+        // ==================== サウンド効果（Tone.js） ====================
+        let synth = null;
+        function initAudio() {
+            if (!synth && typeof Tone !== 'undefined') {
+                synth = new Tone.PolySynth(Tone.Synth).toDestination();
+                synth.volume.value = -8;
+            }
+        }
+
+        function playSound(type) {
+            if (!soundEnabled) return;
+            initAudio();
+            if (!synth) return;
+
+            try {
+                if (Tone.context.state !== 'running') {
+                    Tone.context.resume();
+                }
+                const now = Tone.now();
+                if (type === 'hit') {
+                    // ポコッという打撃音
+                    synth.triggerAttackRelease('C4', '32n', now);
+                } else if (type === 'kill') {
+                    // テレレッという撃破音
+                    synth.triggerAttackRelease(['E5', 'G5', 'C6'], '16n', now);
+                } else if (type === 'buy') {
+                    // チャリーン！という購入音
+                    synth.triggerAttackRelease(['B5', 'E6'], '8n', now);
+                } else if (type === 'button') {
+                    synth.triggerAttackRelease('G4', '32n', now);
+                } else if (type === 'gameover') {
+                    synth.triggerAttackRelease(['G3', 'F3', 'E3', 'C3'], '8n', now);
+                }
+            } catch (e) {
+                // 音声エラーは無視してゲーム進行を優先
+            }
+        }
+
+        document.getElementById('sound-toggle').addEventListener('click', () => {
+            soundEnabled = !soundEnabled;
+            document.getElementById('sound-toggle').textContent = soundEnabled ? '🔊' : '🔇';
+            if (soundEnabled) playSound('button');
+        });
+
+        // ==================== UI更新関数 ====================
+        function updateHeaderUI() {
+            document.getElementById('coin-display').textContent = playerData.coins;
+            const weapon = WEAPONS.find(w => w.id === playerData.equippedWeaponId) || WEAPONS[0];
+            document.getElementById('current-weapon-icon').textContent = weapon.icon;
+            document.getElementById('current-weapon-name').textContent = weapon.name;
+            document.getElementById('current-weapon-atk').textContent = weapon.atk;
+        }
+
+        function updateHomeUI() {
+            document.getElementById('highscore-1').textContent = playerData.highScores[1] || 0;
+            document.getElementById('highscore-2').textContent = playerData.highScores[2] || 0;
+            document.getElementById('highscore-3').textContent = playerData.highScores[3] || 0;
+
+            // 買える未所持の武器があるかチェックしてバッジ表示
+            const canBuyNew = WEAPONS.some(w => !playerData.ownedWeapons.includes(w.id) && playerData.coins >= w.price);
+            const badge = document.getElementById('shop-badge');
+            if (canBuyNew) {
+                badge.classList.remove('hidden');
+            } else {
+                badge.classList.add('hidden');
+            }
+        }
+
+        // ==================== ショップ画面ロジック ====================
+        function openShop() {
+            playSound('button');
+            document.getElementById('screen-home').classList.add('hidden');
+            document.getElementById('screen-shop').classList.remove('hidden');
+            renderShopList();
+        }
+
+        function closeShop() {
+            playSound('button');
+            document.getElementById('screen-shop').classList.add('hidden');
+            document.getElementById('screen-home').classList.remove('hidden');
+            updateHomeUI();
+        }
+
+        function renderShopList() {
+            const listEl = document.getElementById('weapon-list');
+            listEl.innerHTML = '';
+
+            WEAPONS.forEach(weapon => {
+                const isOwned = playerData.ownedWeapons.includes(weapon.id);
+                const isEquipped = playerData.equippedWeaponId === weapon.id;
+                const canAfford = playerData.coins >= weapon.price;
+
+                const card = document.createElement('div');
+                card.className = `p-3 sm:p-4 rounded-2xl border-4 flex items-center justify-between gap-3 ${
+                    isEquipped ? 'bg-indigo-800/90 border-yellow-400' : 'bg-indigo-950/90 border-indigo-700'
+                }`;
+
+                let actionBtnHtml = '';
+                if (isEquipped) {
+                    actionBtnHtml = `<span class="bg-yellow-400 text-indigo-950 font-black px-3 py-2 rounded-xl text-sm sm:text-base whitespace-nowrap">そうびちゅう</span>`;
+                } else if (isOwned) {
+                    actionBtnHtml = `<button onclick="equipWeapon(${weapon.id})" class="bg-emerald-500 hover:bg-emerald-400 text-white font-black px-4 py-2 rounded-xl text-sm sm:text-base btn-3d whitespace-nowrap">そうびする</button>`;
+                } else if (canAfford) {
+                    actionBtnHtml = `<button onclick="buyWeapon(${weapon.id})" class="bg-amber-500 hover:bg-amber-400 text-indigo-950 font-black px-3 py-2 rounded-xl text-sm sm:text-base btn-3d whitespace-nowrap">🪙 ${weapon.price} でかう</button>`;
+                } else {
+                    actionBtnHtml = `<button disabled class="bg-slate-700 text-slate-400 font-black px-3 py-2 rounded-xl text-sm sm:text-base opacity-70 cursor-not-allowed whitespace-nowrap">🪙 ${weapon.price}</button>`;
+                }
+
+                card.innerHTML = `
+                    <div class="flex items-center gap-3">
+                        <div class="text-4xl sm:text-5xl bg-black/30 p-2 rounded-xl">${weapon.icon}</div>
+                        <div>
+                            <div class="flex items-center gap-2">
+                                <span class="font-black text-lg sm:text-xl text-white">${weapon.name}</span>
+                                <span class="bg-pink-600 text-white text-xs font-black px-2 py-0.5 rounded-full">こうげき ${weapon.atk}</span>
+                            </div>
+                            <p class="text-xs sm:text-sm text-indigo-200 mt-1">${weapon.desc}</p>
+                        </div>
+                    </div>
+                    <div>
+                        ${actionBtnHtml}
+                    </div>
+                `;
+                listEl.appendChild(card);
+            });
+        }
+
+        function buyWeapon(weaponId) {
+            const weapon = WEAPONS.find(w => w.id === weaponId);
+            if (!weapon || playerData.coins < weapon.price) return;
+
+            playerData.coins -= weapon.price;
+            playerData.ownedWeapons.push(weaponId);
+            playerData.equippedWeaponId = weaponId; // 買ったらすぐ装備
+            saveData();
+            playSound('buy');
+            updateHeaderUI();
+            renderShopList();
+        }
+
+        function equipWeapon(weaponId) {
+            if (!playerData.ownedWeapons.includes(weaponId)) return;
+            playerData.equippedWeaponId = weaponId;
+            saveData();
+            playSound('button');
+            updateHeaderUI();
+            renderShopList();
+        }
+
+        // ==================== ゲームプレイロジック ====================
+        function startGame(stageId) {
+            playSound('button');
+            currentStageId = stageId;
+            isPlaying = true;
+            timeLeft = 60;
+            score = 0;
+            earnedCoins = 0;
+            kills = 0;
+            activeGhosts = [];
+
+            // 画面切り替え
+            document.getElementById('screen-home').classList.add('hidden');
+            document.getElementById('modal-result').classList.add('hidden');
+            document.getElementById('screen-game').classList.remove('hidden');
+
+            // フィールド初期化
+            const field = document.getElementById('battle-field');
+            field.innerHTML = '';
+            field.classList.remove('pinch-effect');
+            document.getElementById('pinch-banner').classList.add('hidden');
+
+            updateGameHUD();
+
+            // 最初に2体出現させておく
+            spawnGhost();
+            spawnGhost();
+
+            // 1秒ごとのカウントダウンタイマー
+            clearInterval(timerInterval);
+            timerInterval = setInterval(() => {
+                if (!isPlaying) return;
+                timeLeft--;
+                updateGameHUD();
+
+                if (timeLeft <= 0) {
+                    endGame(true); // タイムアップ（クリア）
+                }
+            }, 1000);
+
+            // おばけ出現タイマー
+            clearInterval(spawnInterval);
+            const stageConfig = STAGES[currentStageId];
+            spawnInterval = setInterval(() => {
+                if (!isPlaying) return;
+                spawnGhost();
+            }, stageConfig.spawnInterval);
+        }
+
+        function quitGame() {
+            if (!isPlaying) return;
+            isPlaying = false;
+            clearInterval(timerInterval);
+            clearInterval(spawnInterval);
+            document.getElementById('screen-game').classList.add('hidden');
+            document.getElementById('screen-home').classList.remove('hidden');
+            updateHomeUI();
+        }
+
+        function retryGame() {
+            startGame(currentStageId);
+        }
+
+        function goHomeFromResult() {
+            playSound('button');
+            document.getElementById('modal-result').classList.add('hidden');
+            document.getElementById('screen-game').classList.add('hidden');
+            document.getElementById('screen-home').classList.remove('hidden');
+            updateHomeUI();
+        }
+
+        // 重み付き抽選でおばけの種類を決定
+        function pickGhostType() {
+            const weights = STAGES[currentStageId].weights;
+            const totalWeight = weights.reduce((a, b) => a + b, 0);
+            let random = Math.random() * totalWeight;
+            for (let i = 0; i < GHOST_TYPES.length; i++) {
+                if (random < weights[i]) {
+                    return GHOST_TYPES[i];
+                }
+                random -= weights[i];
+            }
+            return GHOST_TYPES[0];
+        }
+
+        // おばけを画面に出現させる
+        function spawnGhost() {
+            if (!isPlaying) return;
+
+            // すでに10体いたらゲームオーバー（ピンチ演出の限界）
+            if (activeGhosts.length >= 10) {
+                endGame(false);
+                return;
+            }
+
+            const type = pickGhostType();
+            const uid = nextGhostUniqueId++;
+            const field = document.getElementById('battle-field');
+
+            // 画面端にはみ出さないランダム位置を計算（パーセント指定でレスポンシブ対応）
+            const leftPercent = 8 + Math.random() * 68; // 8% ~ 76%
+            const topPercent = 8 + Math.random() * 68;  // 8% ~ 76%
+
+            const ghostObj = {
+                uid: uid,
+                type: type,
+                hp: type.maxHp,
+                element: null
+            };
+
+            // DOM要素の作成
+            const el = document.createElement('div');
+            el.className = `absolute flex flex-col items-center cursor-pointer select-none transition-transform duration-100 ${type.sizeClass}`;
+            el.style.left = `${leftPercent}%`;
+            el.style.top = `${topPercent}%`;
+            // 出現時のアニメーション用
+            el.style.transform = 'scale(0)';
+
+            // 体力ゲージ（ハートまたはバー表示）
+            const hpHtml = createHpHtml(type.maxHp, type.maxHp);
+
+            el.innerHTML = `
+                <div class="hp-container mb-1 bg-black/70 px-2 py-0.5 rounded-full border border-white/40 flex gap-0.5 shadow">
+                    ${hpHtml}
+                </div>
+                <div class="ghost-body w-full h-full ghost-float">
+                    ${type.svg}
+                </div>
+            `;
+
+            // タップ（ポインターダウンで即反応させて連打しやすくする）
+            el.addEventListener('pointerdown', (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                hitGhost(uid, e.clientX, e.clientY);
+            });
+
+            field.appendChild(el);
+            ghostObj.element = el;
+            activeGhosts.push(ghostObj);
+
+            // ポンッと出現するアニメーション
+            requestAnimationFrame(() => {
+                el.style.transform = 'scale(1)';
+            });
+
+            updateGameHUD();
+
+            // 10体に達した瞬間のチェック
+            if (activeGhosts.length >= 10) {
+                setTimeout(() => {
+                    if (isPlaying && activeGhosts.length >= 10) {
+                        endGame(false);
+                    }
+                }, 400);
+            }
+        }
+
+        // 体力（ハート）のHTML生成
+        function createHpHtml(currentHp, maxHp) {
+            let html = '';
+            for (let i = 0; i < maxHp; i++) {
+                if (i < currentHp) {
+                    html += `<span class="text-xs sm:text-sm leading-none">❤️</span>`;
+                } else {
+                    html += `<span class="text-xs sm:text-sm leading-none opacity-30">🖤</span>`;
+                }
+            }
+            return html;
+        }
+
+        // おばけをタップした時の処理
+        function hitGhost(uid, clientX, clientY) {
+            if (!isPlaying) return;
+            const index = activeGhosts.findIndex(g => g.uid === uid);
+            if (index === -1) return;
+
+            const ghost = activeGhosts[index];
+            const weapon = WEAPONS.find(w => w.id === playerData.equippedWeaponId) || WEAPONS[0];
+            const damage = weapon.atk;
+
+            ghost.hp -= damage;
+
+            // ダメージ数字のエフェクト表示
+            showDamagePopup(clientX, clientY, damage, weapon.icon);
+
+            if (ghost.hp <= 0) {
+                // 撃破！
+                playSound('kill');
+                score += ghost.type.score;
+                earnedCoins += ghost.type.coin;
+                kills++;
+
+                // 配列から削除
+                activeGhosts.splice(index, 1);
+
+                // 消滅エフェクト
+                const el = ghost.element;
+                el.style.pointerEvents = 'none';
+                el.style.transition = 'all 0.2s ease-out';
+                el.style.transform = 'scale(1.4) rotate(20deg)';
+                el.style.opacity = '0';
+
+                // コイン獲得ポップアップ
+                showCoinPopup(clientX, clientY - 20, ghost.type.coin);
+
+                setTimeout(() => {
+                    if (el.parentNode) el.parentNode.removeChild(el);
+                }, 200);
+
+                updateGameHUD();
+            } else {
+                // まだ生きている（ダメージリアクション）
+                playSound('hit');
+                const hpContainer = ghost.element.querySelector('.hp-container');
+                if (hpContainer) {
+                    hpContainer.innerHTML = createHpHtml(ghost.hp, ghost.type.maxHp);
+                }
+                const body = ghost.element.querySelector('.ghost-body');
+                if (body) {
+                    body.classList.remove('ghost-hit');
+                    void body.offsetWidth; // リフロー強制でアニメーション再起動
+                    body.classList.add('ghost-hit');
+                }
+            }
+        }
+
+        // ダメージ数値のポップアップ演出
+        function showDamagePopup(x, y, damage, weaponIcon) {
+            const field = document.getElementById('battle-field');
+            const rect = field.getBoundingClientRect();
+            const popup = document.createElement('div');
+            popup.className = 'damage-popup font-black text-2xl sm:text-3xl text-yellow-300 flex items-center gap-1';
+            popup.style.left = `${x - rect.left - 20}px`;
+            popup.style.top = `${y - rect.top - 30}px`;
+            popup.innerHTML = `<span class="text-xl">${weaponIcon}</span><span>-${damage}</span>`;
+            field.appendChild(popup);
+
+            setTimeout(() => {
+                if (popup.parentNode) popup.parentNode.removeChild(popup);
+            }, 600);
+        }
+
+        // コイン獲得のポップアップ演出
+        function showCoinPopup(x, y, coins) {
+            const field = document.getElementById('battle-field');
+            const rect = field.getBoundingClientRect();
+            const popup = document.createElement('div');
+            popup.className = 'damage-popup font-black text-lg sm:text-xl text-amber-300';
+            popup.style.left = `${x - rect.left}px`;
+            popup.style.top = `${y - rect.top - 10}px`;
+            popup.textContent = `+${coins}🪙`;
+            field.appendChild(popup);
+
+            setTimeout(() => {
+                if (popup.parentNode) popup.parentNode.removeChild(popup);
+            }, 600);
+        }
+
+        // ゲーム中のUI（タイマー、スコア、ピンチ表示）を更新
+        function updateGameHUD() {
+            document.getElementById('game-timer').textContent = timeLeft;
+            document.getElementById('game-score').textContent = score.toLocaleString();
+
+            // 敵の数ドット（10個）を更新
+            const dotsContainer = document.getElementById('ghost-count-dots');
+            dotsContainer.innerHTML = '';
+            const count = activeGhosts.length;
+
+            for (let i = 0; i < 10; i++) {
+                const dot = document.createElement('div');
+                if (i < count) {
+                    // 7体以上は赤くして危険を知らせる
+                    dot.className = `w-2.5 h-4 sm:w-3 sm:h-5 rounded-sm ${count >= 7 ? 'bg-red-500 animate-pulse' : 'bg-yellow-400'}`;
+                } else {
+                    dot.className = 'w-2.5 h-4 sm:w-3 sm:h-5 rounded-sm bg-white/20';
+                }
+                dotsContainer.appendChild(dot);
+            }
+
+            // ピンチ演出（敵が7体以上になったら画面枠を赤く点滅＆警告バナー）
+            const field = document.getElementById('battle-field');
+            const pinchBanner = document.getElementById('pinch-banner');
+            if (count >= 7) {
+                field.classList.add('pinch-effect');
+                pinchBanner.classList.remove('hidden');
+            } else {
+                field.classList.remove('pinch-effect');
+                pinchBanner.classList.add('hidden');
+            }
+        }
+
+        // ゲーム終了処理
+        function endGame(isTimeUp) {
+            isPlaying = false;
+            clearInterval(timerInterval);
+            clearInterval(spawnInterval);
+
+            // コインを加算してセーブ
+            playerData.coins += earnedCoins;
+
+            // ハイスコア判定
+            let isNewRecord = false;
+            if (score > (playerData.highScores[currentStageId] || 0)) {
+                playerData.highScores[currentStageId] = score;
+                isNewRecord = true;
+            }
+
+            saveData();
+            updateHeaderUI();
+
+            // 結果モーダルの表示設定
+            const titleEl = document.getElementById('result-title');
+            const subEl = document.getElementById('result-subtitle');
+            const badgeEl = document.getElementById('new-record-badge');
+
+            if (isTimeUp) {
+                playSound('kill');
+                titleEl.textContent = '🎉 ステージクリア！ 🎉';
+                titleEl.className = 'text-2xl sm:text-3xl font-black text-yellow-300 mb-2 drop-shadow';
+                subEl.textContent = '1ぷんかん おばけを たいじしたよ！';
+            } else {
+                playSound('gameover');
+                titleEl.textContent = '😱 おばけが いっぱい！';
+                titleEl.className = 'text-2xl sm:text-3xl font-black text-rose-400 mb-2 drop-shadow';
+                subEl.textContent = '10たい あつまってしまった！ぶきを 強くしよう！';
+            }
+
+            if (isNewRecord && score > 0) {
+                badgeEl.classList.remove('hidden');
+            } else {
+                badgeEl.classList.add('hidden');
+            }
+
+            document.getElementById('result-score').textContent = score.toLocaleString();
+            document.getElementById('result-coins').textContent = earnedCoins;
+            document.getElementById('result-kills').textContent = kills;
+
+            document.getElementById('modal-result').classList.remove('hidden');
+        }
+
+        // 起動時にセーブデータをロード
+        window.onload = function() {
+            loadData();
+        };
+    </script>
+</body>
+</html>
